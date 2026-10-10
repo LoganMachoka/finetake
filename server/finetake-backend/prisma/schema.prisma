@@ -1,0 +1,327 @@
+
+
+generator client {
+  provider      = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  PHOTOGRAPHER
+  EDITOR
+  STUDIO
+  SUPER_ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum PostType {
+  PHOTOGRAPHER
+  EDITOR
+  MEMBER
+  STUDIO
+  PLATFORM
+}
+
+enum PostCta {
+  NONE
+  VIEW_GALLERY
+  BOOK_PHOTOGRAPHER
+  HIRE_EDITOR
+  BUY_PHOTO
+  ORDER_PRINT
+}
+
+enum AssetKind {
+  POST_IMAGE
+  PHOTO_ORIGINAL
+  PHOTO_THUMB
+  AVATAR
+}
+
+// NEW: thumbnails/watermarks are generated async; never show a photo before it is ACTIVE
+enum PhotoStatus {
+  PROCESSING
+  ACTIVE
+  HIDDEN
+}
+
+enum PaymentStatus {
+  INITIATED
+  PENDING
+  SUCCESS
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentPurpose {
+  PHOTO_PURCHASE
+}
+
+enum LedgerType {
+  PAYMENT_RECEIVED
+  PLATFORM_FEE
+  CREATOR_EARNING
+}
+
+model User {
+  id            String     @id @default(uuid()) @db.Uuid
+  email         String     @unique
+  phone         String?    @unique // NEW: E.164. Phone OTP login is the likely next step in Kenya
+  passwordHash  String
+  role          Role       @default(CUSTOMER)
+  status        UserStatus @default(ACTIVE)
+  handle        String     @unique
+  displayName   String
+  bio           String?
+  location      String?
+  avatarAssetId String?    @db.Uuid
+  verified      Boolean    @default(false)
+  failedLogins  Int        @default(0)
+  lockedUntil   DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+  deletedAt     DateTime? // NEW: soft delete. Never hard-delete users who own paid content
+
+  refreshTokens RefreshToken[]
+  posts         Post[]
+  comments      Comment[]
+  likes         Like[]
+  saves         Save[]
+  galleries     Gallery[]
+  purchases     PhotoPurchase[]
+  payments      Payment[]
+  followers     Follow[]        @relation("following")
+  following     Follow[]        @relation("follower")
+  assets        MediaAsset[]
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  familyId   String    @db.Uuid
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?   @db.Uuid
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Follow {
+  followerId  String   @db.Uuid
+  followingId String   @db.Uuid
+  createdAt   DateTime @default(now())
+  follower    User     @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+}
+
+model MediaAsset {
+  id         String      @id @default(uuid()) @db.Uuid
+  ownerId    String      @db.Uuid
+  kind       AssetKind
+  storageKey String      @unique
+  mime       String
+  width      Int
+  height     Int
+  bytes      Int
+  createdAt  DateTime    @default(now())
+  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Restrict) // CHANGED: was Cascade
+  postMedia  PostMedia[]
+
+  @@index([ownerId])
+}
+
+model Post {
+  id           String      @id @default(uuid()) @db.Uuid
+  authorId     String      @db.Uuid
+  type         PostType
+  caption      String      @db.VarChar(2200)
+  location     String?     @db.VarChar(120)
+  cta          PostCta     @default(NONE)
+  galleryId    String?     @db.Uuid
+  likeCount    Int         @default(0)
+  commentCount Int         @default(0)
+  createdAt    DateTime    @default(now())
+  deletedAt    DateTime?
+  author       User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  gallery      Gallery?    @relation(fields: [galleryId], references: [id], onDelete: SetNull)
+  media        PostMedia[]
+  comments     Comment[]
+  likes        Like[]
+  saves        Save[]
+
+  @@index([createdAt(sort: Desc), id])
+  @@index([authorId, createdAt(sort: Desc)])
+  @@index([likeCount(sort: Desc), createdAt(sort: Desc)])
+}
+
+model PostMedia {
+  postId   String     @db.Uuid
+  assetId  String     @db.Uuid
+  position Int
+  post     Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  asset    MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@id([postId, assetId])
+}
+
+model Like {
+  userId    String   @db.Uuid
+  postId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([postId])
+}
+
+model Save {
+  userId    String   @db.Uuid
+  postId    String   @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@id([userId, postId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model Comment {
+  id        String    @id @default(uuid()) @db.Uuid
+  postId    String    @db.Uuid
+  authorId  String    @db.Uuid
+  body      String    @db.VarChar(1000)
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([postId, createdAt(sort: Desc)])
+}
+
+model Gallery {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerId     String    @db.Uuid
+  title       String    @db.VarChar(120)
+  description String?   @db.VarChar(1000)
+  location    String?   @db.VarChar(120)
+  eventDate   DateTime?
+  priceKes    Int
+  isPublished Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Restrict) // CHANGED: was Cascade
+  photos      Photo[]
+  posts       Post[]
+
+  @@index([ownerId, createdAt(sort: Desc)])
+}
+
+model Photo {
+  id              String      @id @default(uuid()) @db.Uuid
+  galleryId       String      @db.Uuid
+  // CHANGED: removed ownerId. It had no FK/relation (orphan-able) and duplicates gallery.ownerId
+  originalAssetId String      @unique @db.Uuid
+  thumbAssetId    String      @unique @db.Uuid
+  priceKes        Int
+  status          PhotoStatus @default(PROCESSING) // NEW
+  sortOrder       Int         @default(0) // NEW
+  createdAt       DateTime    @default(now())
+  gallery         Gallery     @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  purchases       PhotoPurchase[]
+  payments        Payment[]
+
+  @@index([galleryId, status, sortOrder]) // CHANGED: was [galleryId, createdAt]
+}
+
+model Payment {
+  id                String         @id @default(uuid()) @db.Uuid
+  userId            String         @db.Uuid
+  purpose           PaymentPurpose
+  photoId           String?        @db.Uuid
+  amountKes         Int // server-computed from Photo.priceKes, never client-supplied
+  platformFeeKes    Int
+  creatorEarningKes Int // invariant: platformFeeKes + creatorEarningKes = amountKes (CHECK in v1_guards.sql)
+  phone             String
+  status            PaymentStatus  @default(INITIATED)
+  merchantRequestId String?
+  checkoutRequestId String?        @unique
+  mpesaReceipt      String?        @unique
+  resultCode        Int?
+  resultDesc        String?
+  idempotencyKey    String // CHANGED: required. NULLs bypass the unique below, so every request must carry a key
+  expiresAt         DateTime // NEW: when the STK request is considered dead (drives the reconciliation sweep)
+  lastQueriedAt     DateTime? // NEW: last STK Query API check
+  queryAttempts     Int            @default(0) // NEW
+  rawCallback       Json? // NEW: raw Safaricom payload for disputes/debugging
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  completedAt       DateTime?
+  user              User           @relation(fields: [userId], references: [id])
+  photo             Photo?         @relation(fields: [photoId], references: [id])
+  purchase          PhotoPurchase?
+  ledger            LedgerEntry[]
+
+  @@unique([userId, idempotencyKey])
+  @@index([status, createdAt])
+  @@index([status, expiresAt]) // NEW: "find stale INITIATED/PENDING payments"
+  @@index([userId, createdAt(sort: Desc)]) // NEW: payment history
+  @@index([photoId]) // NEW
+}
+
+model PhotoPurchase {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  photoId   String   @db.Uuid
+  paymentId String   @unique @db.Uuid
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
+  photo     Photo    @relation(fields: [photoId], references: [id])
+  payment   Payment  @relation(fields: [paymentId], references: [id])
+
+  @@unique([userId, photoId])
+}
+
+// Append-only: application code only ever INSERTs into this table.
+model LedgerEntry {
+  id          String     @id @default(uuid()) @db.Uuid
+  paymentId   String     @db.Uuid
+  beneficiary String     @db.VarChar(64) // user id, or "PLATFORM"
+  type        LedgerType
+  amountKes   Int
+  createdAt   DateTime   @default(now())
+  payment     Payment    @relation(fields: [paymentId], references: [id])
+
+  @@unique([paymentId, type, beneficiary]) // NEW: a replayed callback cannot double-post the ledger
+  @@index([paymentId])
+  @@index([beneficiary])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  actorId   String?  @db.Uuid
+  action    String   @db.VarChar(80)
+  entity    String   @db.VarChar(40)
+  entityId  String?
+  ip        String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([actorId, createdAt])
+}

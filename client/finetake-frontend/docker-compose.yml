@@ -1,0 +1,18 @@
+# Joins the backend's compose network so nginx can reach the API container as http://api:3000.
+# Start the backend first (docker compose up -d in finetake-backend), then: docker compose up -d --build
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    environment:
+      API_UPSTREAM: http://api:3000
+    read_only: true
+    tmpfs: [/tmp, /etc/nginx/conf.d]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+networks:
+  backend:
+    external: true
+    name: finetake-backend_internal
