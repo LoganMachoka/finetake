@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsBoolean, IsDateString, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 
@@ -11,8 +11,7 @@ export class CreateGalleryDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(10) @Max(100000) priceKes?: number;
 }
 
-export class UpdateGalleryDto {
-  @ApiPropertyOptional() @IsOptional() @IsString() @Length(2, 120) title?: string;
-  @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) description?: string;
+// Every create field becomes optional (validators preserved), plus publish state.
+export class UpdateGalleryDto extends PartialType(CreateGalleryDto) {
   @ApiPropertyOptional() @IsOptional() @IsBoolean() isPublished?: boolean;
 }

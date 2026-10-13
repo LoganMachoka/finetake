@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Res, StreamableFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query, Redirect, Res, StreamableFile, UploadedFiles, UseInterceptors } from '@nestjs/common';
 import { FilesInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
@@ -54,13 +54,10 @@ export class GalleriesController {
     return new StreamableFile(stream);
   }
 
-  @Public() @Get('media/:id') @HttpCode(200)
-  @ApiOperation({ summary: 'Serve public media (post images, protected thumbnails, avatars). Originals are never served here.' })
-  @Header('X-Content-Type-Options', 'nosniff')
-  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
-  async media(@Param('id', ParseUUIDPipe) id: string, @Res({ passthrough: true }) res: Response) {
-    const { stream, mime } = await this.galleries.publicAsset(id);
-    res.set({ 'Content-Type': mime, 'Cache-Control': 'public, max-age=31536000, immutable' });
-    return new StreamableFile(stream);
+  @Public()
+  @Get('media/:id')
+  @Redirect()
+  async media(@Param('id', ParseUUIDPipe) id: string) {
+    return { url: await this.galleries.publicAssetUrl(id), statusCode: 302 };
   }
 }

@@ -1,7 +1,5 @@
-
-
 generator client {
-  provider      = "prisma-client-js"
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -44,6 +42,13 @@ enum AssetKind {
   PHOTO_ORIGINAL
   PHOTO_THUMB
   AVATAR
+  PROFILE_COVER
+  PORTFOLIO_IMAGE
+  STUDIO_IMAGE
+  EDITING_BEFORE
+  EDITING_AFTER
+  PRINT_PREVIEW
+  RESOURCE_FILE
 }
 
 // NEW: thumbnails/watermarks are generated async; never show a photo before it is ACTIVE
@@ -84,6 +89,7 @@ model User {
   bio           String?
   location      String?
   avatarAssetId String?    @db.Uuid
+  avatarAsset   MediaAsset? @relation("UserAvatar", fields: [avatarAssetId], references: [id], onDelete: SetNull)
   verified      Boolean    @default(false)
   failedLogins  Int        @default(0)
   lockedUntil   DateTime?
@@ -131,19 +137,25 @@ model Follow {
 }
 
 model MediaAsset {
-  id         String      @id @default(uuid()) @db.Uuid
-  ownerId    String      @db.Uuid
-  kind       AssetKind
-  storageKey String      @unique
-  mime       String
-  width      Int
-  height     Int
-  bytes      Int
-  createdAt  DateTime    @default(now())
-  owner      User        @relation(fields: [ownerId], references: [id], onDelete: Restrict) // CHANGED: was Cascade
-  postMedia  PostMedia[]
+  id              String    @id @default(uuid()) @db.Uuid
+  ownerId         String    @db.Uuid
+  kind            AssetKind
+  storageKey      String    @unique
+  storageProvider String    @default("CLOUDINARY")
+  resourceType    String    @default("image")
+  deliveryType    String    @default("upload")
+  mime            String
+  width           Int?
+  height          Int?
+  bytes           Int
+  createdAt       DateTime  @default(now())
+
+  owner     User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  postMedia PostMedia[]
+  avatarOf  User[]      @relation("UserAvatar")
 
   @@index([ownerId])
+  @@index([kind, createdAt])
 }
 
 model Post {
@@ -233,16 +245,16 @@ model Gallery {
 }
 
 model Photo {
-  id              String      @id @default(uuid()) @db.Uuid
-  galleryId       String      @db.Uuid
+  id              String          @id @default(uuid()) @db.Uuid
+  galleryId       String          @db.Uuid
   // CHANGED: removed ownerId. It had no FK/relation (orphan-able) and duplicates gallery.ownerId
-  originalAssetId String      @unique @db.Uuid
-  thumbAssetId    String      @unique @db.Uuid
+  originalAssetId String          @unique @db.Uuid
+  thumbAssetId    String          @unique @db.Uuid
   priceKes        Int
-  status          PhotoStatus @default(PROCESSING) // NEW
-  sortOrder       Int         @default(0) // NEW
-  createdAt       DateTime    @default(now())
-  gallery         Gallery     @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  status          PhotoStatus     @default(PROCESSING) // NEW
+  sortOrder       Int             @default(0) // NEW
+  createdAt       DateTime        @default(now())
+  gallery         Gallery         @relation(fields: [galleryId], references: [id], onDelete: Cascade)
   purchases       PhotoPurchase[]
   payments        Payment[]
 

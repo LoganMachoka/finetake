@@ -16,8 +16,8 @@ import { HealthController } from './health/health.controller';
 import { PaymentsModule } from './payments/payments.module';
 import { PostsModule } from './posts/posts.module';
 import { PrismaModule } from './prisma/prisma.module';
-import { StorageModule } from './storage/storage.module';
 import { UsersModule } from './users/users.module';
+import { FinetakeCloudinaryModule } from './storage/storage.module';
 
 @Module({
   imports: [
@@ -32,7 +32,7 @@ import { UsersModule } from './users/users.module';
     }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     ScheduleModule.forRoot(),
-    PrismaModule, CommonModule, StorageModule,
+    PrismaModule, CommonModule, FinetakeCloudinaryModule,
     AuthModule, UsersModule, PostsModule, GalleriesModule, PaymentsModule,
   ],
   controllers: [HealthController],
