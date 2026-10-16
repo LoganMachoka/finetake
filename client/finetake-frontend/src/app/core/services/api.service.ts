@@ -1,6 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { CommentItem, Creator, GalleryDetail, GalleryRow, MyPhoto, Page, PaymentView, Post } from './models';
+import { Page, Post, CommentItem, Creator, GalleryRow, GalleryDetail, MyPhoto, PaymentView } from '../models/models';
+
 
 const B = '/api/v1';
 const qs = (o: Record<string, string | number | undefined | null>) =>
@@ -17,6 +18,21 @@ export class Api {
   save(id: string, on: boolean) { return on ? this.http.post(`${B}/posts/${id}/save`, {}) : this.http.delete(`${B}/posts/${id}/save`); }
   comments(id: string, cursor?: string | null) { return this.http.get<Page<CommentItem>>(`${B}/posts/${id}/comments`, { params: qs({ cursor }) }); }
   addComment(id: string, body: string) { return this.http.post<{ id: string; body: string; createdAt: string }>(`${B}/posts/${id}/comments`, { body }); }
+
+  
+  editComment(postId: string, commentId: string, body: string) {
+    return this.http.patch<CommentItem>(
+      `${B}/posts/${postId}/comments/${commentId}`,
+      { body },
+    );
+  }
+
+  deleteComment(postId: string, commentId: string) {
+    return this.http.delete<void>(
+      `${B}/posts/${postId}/comments/${commentId}`,
+    );
+  }
+
 
   creators(q?: string, role?: string, cursor?: string | null) { return this.http.get<Page<Creator>>(`${B}/users`, { params: qs({ q, role, cursor, limit: 18 }) }); }
   creator(handle: string) { return this.http.get<Creator>(`${B}/users/${handle}`); }

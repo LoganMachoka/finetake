@@ -1,7 +1,8 @@
 import { Component, OnDestroy, OnInit, inject, input, output, signal } from '@angular/core';
-import { Api } from '../core/api.service';
-import { Toast } from '../core/toast.service';
+
+import { Toast } from '../core/services/toast.service';
 import { IconComponent } from './icon.component';
+import { Api } from '../core/services/api.service';
 
 /** Fetches the private original with the bearer token (an <img src> could not send it) and shows it via an object URL. */
 @Component({

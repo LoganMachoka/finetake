@@ -1,0 +1,121 @@
+<!-- paywall.component.html -->
+<div
+  class="fixed inset-0 z-50 flex items-end justify-center bg-ink/70 text-sm sm:items-center"
+  (click)="close()"
+>
+  <div
+    class="w-full max-w-md overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Unlock this photo"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="relative">
+      <img
+        [src]="photo().thumbnailUrl"
+        alt="Protected preview"
+        class="h-56 w-full object-cover"
+      />
+      <button
+        class="absolute right-3 top-3 rounded-full bg-ink/70 p-2 text-white"
+        (click)="close()"
+        aria-label="Close"
+      >
+        <ft-icon name="x" [size]="18" />
+      </button>
+
+      @if (stage() !== 'success') {
+        <span
+          class="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-ink/70 px-3 py-1 text-[0.7rem] font-medium text-white"
+        >
+          <ft-icon name="lock" [size]="13" /> Protected preview
+        </span>
+      }
+    </div>
+
+    <div class="space-y-4 p-6">
+      @switch (stage()) {
+        @case ('form') {
+          <div>
+            <h2 class="text-lg font-bold">Unlock this photo</h2>
+            <p class="text-xs text-mist">Pay once to get the full resolution photo in My photos.</p>
+          </div>
+
+          <p class="font-display text-2xl font-extrabold">KES {{ photo().priceKes }}</p>
+
+          <label class="block text-xs font-medium">
+            M-Pesa phone number
+            <input
+              class="field mt-1 text-xs"
+              inputmode="tel"
+              autocomplete="tel"
+              placeholder="0712 345 678"
+              [(ngModel)]="phone"
+              name="phone"
+              (keyup.enter)="pay()"
+            />
+          </label>
+
+          @if (phone && !valid()) {
+            <p class="text-[0.7rem] text-red-600">
+              Enter a valid Safaricom number, for example 0712345678.
+            </p>
+          }
+
+          <button
+            class="btn-gold w-full text-xs"
+            [disabled]="!valid() || busy()"
+            (click)="pay()"
+          >
+            {{ busy() ? 'Sending request' : 'Pay KES ' + photo().priceKes + ' with M-Pesa' }}
+          </button>
+        }
+
+        @case ('waiting') {
+          <div class="text-center">
+            <div
+              class="mx-auto mb-3 h-10 w-10 animate-spin rounded-full border-4 border-gold border-t-transparent"
+            ></div>
+            <h2 class="text-lg font-bold">Check your phone</h2>
+            <p class="mt-1 text-xs text-mist">
+              Enter your M-Pesa PIN on the prompt sent to {{ phone }}. This page updates automatically.
+            </p>
+          </div>
+
+          @if (slow()) {
+            <p class="rounded-xl bg-gold-soft p-3 text-xs">
+              Still waiting. If you completed payment, the photo will appear in My photos shortly.
+            </p>
+          }
+        }
+
+        @case ('success') {
+          <div class="text-center">
+            <span
+              class="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-green-100 text-green-700"
+            >
+              <ft-icon name="check" [size]="26" />
+            </span>
+            <h2 class="text-lg font-bold">Photo unlocked</h2>
+            @if (receipt()) {
+              <p class="text-xs text-mist">M-Pesa receipt {{ receipt() }}</p>
+            }
+          </div>
+
+          <button class="btn-gold w-full text-xs" (click)="unlocked.emit(photo().id)">
+            View full photo
+          </button>
+        }
+
+        @case ('failed') {
+          <div class="text-center">
+            <h2 class="text-lg font-bold">{{ title() }}</h2>
+            <p class="mt-1 text-xs text-mist">{{ detail() }}</p>
+          </div>
+
+          <button class="btn-gold w-full text-xs" (click)="retry()">Try again</button>
+        }
+      }
+    </div>
+  </div>
+</div>

@@ -2,7 +2,8 @@ import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/comm
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
-import { AuthService } from './auth.service';
+import { AuthService } from './services/auth.service';
+
 
 const AUTH_URLS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
 const withToken = (req: HttpRequest<unknown>, t: string | null) => (t ? req.clone({ setHeaders: { Authorization: `Bearer ${t}` } }) : req);

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
-import { SessionUser } from './models';
+import { SessionUser } from '../models/models';
 
 interface AuthResponse { accessToken: string; user: SessionUser }
 export interface RegisterInput { email: string; password: string; handle: string; displayName: string; role: 'CUSTOMER' | 'PHOTOGRAPHER' | 'EDITOR' | 'STUDIO' }

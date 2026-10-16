@@ -1,8 +1,9 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { Api } from '../../core/api.service';
-import { Post } from '../../core/models';
+
+import { Post } from '../../core/models/models';
 import { EmptyComponent, InViewDirective } from '../../shared/ui';
 import { PostCardComponent } from './post-card.component';
+import { Api } from '../../core/services/api.service';
 
 @Component({
   selector: 'ft-saved', standalone: true, imports: [PostCardComponent, EmptyComponent, InViewDirective],

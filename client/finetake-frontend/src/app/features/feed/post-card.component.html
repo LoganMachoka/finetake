@@ -1,0 +1,147 @@
+<!-- post-card.component.html -->
+@let p = post();
+
+<article class="card overflow-hidden text-sm">
+  <header class="flex items-center gap-3 p-4">
+    <ft-avatar
+      [src]="p.author.avatarUrl"
+      [name]="p.author.displayName"
+      [size]="42"
+    />
+
+    <div class="min-w-0 flex-1">
+      <a
+        [routerLink]="['/creator', p.author.handle]"
+        class="flex items-center gap-1.5 text-xs font-semibold hover:underline"
+      >
+        <span class="truncate">{{ p.author.displayName }}</span>
+        @if (p.author.verified) {
+          <ft-verified />
+        }
+      </a>
+
+      <p class="truncate text-[0.7rem] text-mist">
+        {{ p.createdAt | timeAgo }}
+        @if (p.location) {
+          , {{ p.location }}
+        }
+      </p>
+    </div>
+  </header>
+
+  <div class="relative bg-ink">
+    <div
+      class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+      (scroll)="onScroll($event)"
+      tabindex="0"
+      [attr.aria-label]="'Photos by ' + p.author.displayName"
+    >
+      @for (m of p.media; track m.url) {
+        <img
+          [src]="m.url"
+          [attr.width]="m.width"
+          [attr.height]="m.height"
+          loading="lazy"
+          decoding="async"
+          alt="Photo by {{ p.author.displayName }}"
+          class="max-h-[640px] w-full shrink-0 snap-center object-cover"
+        />
+      }
+    </div>
+
+    @if (p.media.length > 1) {
+      <span
+        class="absolute right-3 top-3 rounded-full bg-ink/70 px-2.5 py-1 text-[0.7rem] font-medium text-white"
+      >
+        {{ idx() + 1 }}/{{ p.media.length }}
+      </span>
+    }
+  </div>
+
+  <div class="space-y-3 p-4">
+    <div class="flex items-center gap-1">
+      <button
+        type="button"
+        class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:bg-ink/5"
+        [class.text-red-500]="p.likedByMe"
+        (click)="toggleLike()"
+        [attr.aria-pressed]="p.likedByMe"
+        aria-label="Like"
+      >
+        <ft-icon name="heart" [filled]="p.likedByMe" />
+        {{ p.likeCount }}
+      </button>
+
+      <button
+        type="button"
+        class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:bg-ink/5"
+        (click)="comments.set(true)"
+        aria-label="Comments"
+      >
+        <ft-icon name="chat" />
+        {{ p.commentCount }}
+      </button>
+
+      <button
+        type="button"
+        class="ml-auto rounded-lg p-2 hover:bg-ink/5"
+        [class.text-gold-dark]="p.savedByMe"
+        (click)="toggleSave()"
+        [attr.aria-pressed]="p.savedByMe"
+        aria-label="Save"
+      >
+        <ft-icon name="bookmark" [filled]="p.savedByMe" />
+      </button>
+    </div>
+
+    <p class="whitespace-pre-line break-words text-xs">
+      <a
+        [routerLink]="['/creator', p.author.handle]"
+        class="font-semibold"
+      >
+        {{ p.author.handle }}
+      </a>
+      {{ p.caption }}
+    </p>
+
+    @switch (p.cta) {
+      @case ('VIEW_GALLERY') {
+        @if (p.gallery) {
+          <a
+            [routerLink]="['/gallery', p.gallery.id]"
+            class="btn-gold w-full text-xs"
+          >
+            <ft-icon name="image" [size]="18" />
+            View gallery ({{ p.gallery.photoCount }} photos)
+          </a>
+        }
+      }
+
+      @case ('BOOK_PHOTOGRAPHER') {
+        <a
+          [routerLink]="['/creator', p.author.handle]"
+          class="btn-gold w-full text-xs"
+        >
+          Book this photographer
+        </a>
+      }
+
+      @case ('HIRE_EDITOR') {
+        <a
+          [routerLink]="['/creator', p.author.handle]"
+          class="btn-gold w-full text-xs"
+        >
+          Hire this editor
+        </a>
+      }
+    }
+  </div>
+</article>
+
+@if (comments()) {
+  <ft-comments
+    [postId]="p.id"
+    (closed)="comments.set(false)"
+    (countChanged)="onCommentCountChanged($event)"
+  />
+}

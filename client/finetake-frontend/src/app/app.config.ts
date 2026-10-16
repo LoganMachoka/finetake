@@ -3,8 +3,9 @@ import { ApplicationConfig, isDevMode, inject, provideAppInitializer, provideZon
 import { provideRouter, withComponentInputBinding, withInMemoryScrolling } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
-import { AuthService } from './core/auth.service';
+
 import { authInterceptor } from './core/auth.interceptor';
+import { AuthService } from './core/services/auth.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [

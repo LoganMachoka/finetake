@@ -1,0 +1,166 @@
+<!-- comments.component.html -->
+<div
+  class="fixed inset-0 z-50 flex items-end justify-center bg-ink/60 sm:items-center text-sm"
+  (click)="closed.emit()"
+>
+  <div
+    class="flex max-h-[85vh] w-full max-w-lg flex-col rounded-t-3xl bg-white sm:rounded-3xl"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Comments"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="flex items-center justify-between border-b border-ink/10 px-5 py-4">
+      <h2 class="text-base font-bold">Comments ({{ total() }})</h2>
+      <button
+        class="rounded-lg p-1.5 hover:bg-ink/5"
+        (click)="closed.emit()"
+        aria-label="Close"
+      >
+        <ft-icon name="x" />
+      </button>
+    </div>
+
+    <ul class="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+      @for (c of items(); track c.id) {
+        <li class="flex gap-3">
+          <ft-avatar
+            [src]="c.author.avatarUrl"
+            [name]="c.author.displayName"
+            [size]="34"
+          />
+
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1">
+              <a
+                [routerLink]="['/creator', c.author.handle]"
+                (click)="closed.emit()"
+                class="text-xs font-semibold"
+              >
+                {{ c.author.displayName }}
+              </a>
+
+              @if (c.author.verified) {
+                <ft-verified />
+              }
+
+              <span class="ml-1 text-[0.7rem] text-mist">
+                {{ c.createdAt | timeAgo }}
+              </span>
+            </div>
+
+            @if (editingId() === c.id) {
+              <form
+                class="mt-2 space-y-2"
+                (submit)="$event.preventDefault(); saveEdit(c)"
+              >
+                <textarea
+                  class="field w-full resize-y text-xs"
+                  [(ngModel)]="editText"
+                  name="edit-{{ c.id }}"
+                  maxlength="1000"
+                  rows="3"
+                  required
+                  aria-label="Edit comment"
+                  [disabled]="busyId() === c.id"
+                ></textarea>
+
+                <div class="flex items-center gap-2">
+                  <button
+                    type="submit"
+                    class="btn-gold text-xs"
+                    [disabled]="!editText.trim() || busyId() === c.id"
+                  >
+                    {{ busyId() === c.id ? 'Saving...' : 'Save' }}
+                  </button>
+
+                  <button
+                    type="button"
+                    class="btn-ghost text-xs"
+                    [disabled]="busyId() === c.id"
+                    (click)="cancelEdit()"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            } @else {
+              <p class="mt-0.5 whitespace-pre-line break-words text-xs">
+                {{ c.body }}
+              </p>
+
+              @if (canManage(c)) {
+                <div class="mt-1 flex items-center gap-3">
+                  @if (isOwner(c)) {
+                    <button
+                      type="button"
+                      class="text-[0.7rem] font-medium text-mist hover:text-ink"
+                      (click)="startEdit(c)"
+                      [disabled]="!!busyId()"
+                    >
+                      Edit
+                    </button>
+                  }
+
+                  <button
+                    type="button"
+                    class="text-[0.7rem] font-medium text-red-500 hover:text-red-700"
+                    (click)="deleteComment(c)"
+                    [disabled]="!!busyId()"
+                  >
+                    {{ busyId() === c.id ? 'Deleting...' : 'Delete' }}
+                  </button>
+                </div>
+              }
+            }
+          </div>
+        </li>
+      } @empty {
+        @if (!loading()) {
+          <ft-empty
+            title="No comments yet"
+            hint="Say something kind about this work."
+          />
+        }
+      }
+
+      @if (loading()) {
+        <p class="py-2 text-center text-xs text-mist">Loading comments...</p>
+      }
+
+      @if (cursor()) {
+        <button
+          type="button"
+          class="btn-ghost w-full text-xs"
+          (click)="load()"
+          [disabled]="loading()"
+        >
+          Load more
+        </button>
+      }
+    </ul>
+
+    <form
+      class="flex gap-2 border-t border-ink/10 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+      (submit)="$event.preventDefault(); send()"
+    >
+      <input
+        class="field text-xs"
+        [(ngModel)]="text"
+        name="c"
+        maxlength="1000"
+        placeholder="Add a comment"
+        aria-label="Add a comment"
+        [disabled]="busy()"
+      />
+
+      <button
+        type="submit"
+        class="btn-gold text-xs"
+        [disabled]="!text.trim() || busy()"
+      >
+        {{ busy() ? 'Posting...' : 'Post' }}
+      </button>
+    </form>
+  </div>
+</div>

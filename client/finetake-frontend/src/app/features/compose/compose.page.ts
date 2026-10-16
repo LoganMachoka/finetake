@@ -1,11 +1,12 @@
 import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { Api } from '../../core/api.service';
-import { AuthService } from '../../core/auth.service';
-import { GalleryRow } from '../../core/models';
-import { Toast } from '../../core/toast.service';
+
+import { GalleryRow } from '../../core/models/models';
+import { Toast } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/icon.component';
+import { Api } from '../../core/services/api.service';
+import { AuthService } from '../../core/services/auth.service';
 
 // Must match PostsController / FinetakeUploadType.POST_IMAGE on the backend.
 const MAX_FILES = 10;
@@ -79,7 +80,7 @@ export class ComposePage implements OnDestroy {
 
   constructor() {
     if (this.auth.isCreator()) {
-      this.api.myGalleries().subscribe((p) => this.galleries.set(p.items.filter((g) => g.isPublished)));
+      this.api.myGalleries().subscribe((p) => this.galleries.set(p.items.filter((g: GalleryRow) => g.isPublished)));
     }
   }
 
