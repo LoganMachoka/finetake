@@ -17,7 +17,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { PostsModule } from './posts/posts.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
-import { FinetakeCloudinaryModule } from './storage/storage.module';
+import { FinetakeCloudinaryModule } from './shared/cloudinary/cloudinary.module';
 
 @Module({
   imports: [

@@ -5,12 +5,20 @@ import {
   InternalServerErrorException,
   Logger,
   NotFoundException,
-} from '@nestjs/common';
-import { Prisma, PostCta, PostType, Role } from '@prisma/client';
-import { PrismaService } from '../prisma/prisma.service';
+} from "@nestjs/common";
+import { Prisma, PostCta, PostType, Role } from "@prisma/client";
+import { PrismaService } from "../prisma/prisma.service";
 
-import { CreateCommentDto, CreatePostDto } from './dto/posts.dto';
-import { FinetakeCloudinaryService, FinetakeUploadResult, FinetakeUploadType } from 'src/storage/storage.service';
+import {
+  CreateCommentDto,
+  CreatePostDto,
+  UpdateCommentDto,
+} from "./dto/posts.dto";
+import {
+  FinetakeCloudinaryService,
+  FinetakeUploadResult,
+  FinetakeUploadType,
+} from "src/shared/cloudinary/cloudinary.service";
 
 // -----------------------------------------------------------------------------
 // Prisma selects / types
@@ -28,7 +36,7 @@ const AUTHOR_SELECT = {
 const POST_INCLUDE = {
   author: { select: AUTHOR_SELECT },
   media: {
-    orderBy: { position: 'asc' as const },
+    orderBy: { position: "asc" as const },
     include: {
       asset: { select: { storageKey: true, width: true, height: true } },
     },
@@ -44,7 +52,9 @@ const POST_INCLUDE = {
   },
 } satisfies Prisma.PostInclude;
 
-type PostWithRelations = Prisma.PostGetPayload<{ include: typeof POST_INCLUDE }>;
+type PostWithRelations = Prisma.PostGetPayload<{
+  include: typeof POST_INCLUDE;
+}>;
 type AuthorRow = Prisma.UserGetPayload<{ select: typeof AUTHOR_SELECT }>;
 type CommentRow = Prisma.CommentGetPayload<{
   include: { author: { select: typeof AUTHOR_SELECT } };
@@ -54,14 +64,14 @@ type CommentRow = Prisma.CommentGetPayload<{
 // Constants
 // -----------------------------------------------------------------------------
 
-const ACTIVE_AUTHOR = { status: 'ACTIVE', deletedAt: null } as const;
+const ACTIVE_AUTHOR = { status: "ACTIVE", deletedAt: null } as const;
 const MAX_IMAGES_PER_POST = 10;
 const UPLOAD_CONCURRENCY = 3;
 const MIME_BY_FORMAT: Record<string, string> = {
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
 };
 
 type DecodedCursor = { createdAt: Date; id: string; likeCount?: number };
@@ -72,7 +82,7 @@ export class PostsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly cloudinary: FinetakeCloudinaryService,
+    private readonly cloudinary: FinetakeCloudinaryService
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -87,10 +97,10 @@ export class PostsService {
       limit?: number | string;
       q?: string;
       authorId?: string;
-    },
+    }
   ) {
     const limit = this.clampLimit(query.limit);
-    const section = (query.section || 'FOR_YOU').toUpperCase();
+    const section = (query.section || "FOR_YOU").toUpperCase();
 
     const where: Prisma.PostWhereInput = {
       deletedAt: null,
@@ -104,40 +114,44 @@ export class PostsService {
     if (search) {
       and.push({
         OR: [
-          { caption: { contains: search, mode: 'insensitive' } },
-          { location: { contains: search, mode: 'insensitive' } },
-          { author: { displayName: { contains: search, mode: 'insensitive' } } },
-          { author: { handle: { contains: search, mode: 'insensitive' } } },
+          { caption: { contains: search, mode: "insensitive" } },
+          { location: { contains: search, mode: "insensitive" } },
+          {
+            author: { displayName: { contains: search, mode: "insensitive" } },
+          },
+          { author: { handle: { contains: search, mode: "insensitive" } } },
         ],
       });
     }
 
     switch (section) {
-      case 'FOLLOWING':
+      case "FOLLOWING":
         if (!userId) {
-          throw new ForbiddenException('Sign in to view posts from accounts you follow.');
+          throw new ForbiddenException(
+            "Sign in to view posts from accounts you follow."
+          );
         }
         where.author = {
           is: { ...ACTIVE_AUTHOR, followers: { some: { followerId: userId } } },
         };
         break;
-      case 'PHOTOGRAPHERS':
+      case "PHOTOGRAPHERS":
         where.author = { is: { role: Role.PHOTOGRAPHER, ...ACTIVE_AUTHOR } };
         break;
-      case 'EDITORS':
+      case "EDITORS":
         where.author = { is: { role: Role.EDITOR, ...ACTIVE_AUTHOR } };
         break;
-      case 'STUDIOS':
+      case "STUDIOS":
         where.author = { is: { role: Role.STUDIO, ...ACTIVE_AUTHOR } };
         break;
-      case 'POPULAR':
-      case 'FOR_YOU':
+      case "POPULAR":
+      case "FOR_YOU":
         break;
       default:
-        throw new BadRequestException('Invalid feed section.');
+        throw new BadRequestException("Invalid feed section.");
     }
 
-    const popular = section === 'POPULAR';
+    const popular = section === "POPULAR";
 
     // Opaque, self-contained cursor: keeps working even if the row it points to
     // is deleted or its like count changes between pages.
@@ -145,12 +159,17 @@ export class PostsService {
       const c = this.decodeCursor(query.cursor);
 
       if (popular) {
-        if (c.likeCount === undefined) throw new BadRequestException('Invalid cursor.');
+        if (c.likeCount === undefined)
+          throw new BadRequestException("Invalid cursor.");
         and.push({
           OR: [
             { likeCount: { lt: c.likeCount } },
             { likeCount: c.likeCount, createdAt: { lt: c.createdAt } },
-            { likeCount: c.likeCount, createdAt: c.createdAt, id: { lt: c.id } },
+            {
+              likeCount: c.likeCount,
+              createdAt: c.createdAt,
+              id: { lt: c.id },
+            },
           ],
         });
       } else {
@@ -166,8 +185,8 @@ export class PostsService {
     if (and.length) where.AND = and;
 
     const orderBy: Prisma.PostOrderByWithRelationInput[] = popular
-      ? [{ likeCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
-      : [{ createdAt: 'desc' }, { id: 'desc' }];
+      ? [{ likeCount: "desc" }, { createdAt: "desc" }, { id: "desc" }]
+      : [{ createdAt: "desc" }, { id: "desc" }];
 
     const posts = await this.prisma.post.findMany({
       where,
@@ -181,16 +200,22 @@ export class PostsService {
 
     const { likedIds, savedIds } = await this.viewerState(
       userId,
-      page.map((p) => p.id),
+      page.map((p) => p.id)
     );
 
     const last = page[page.length - 1];
 
     return {
-      items: page.map((p) => this.serializePost(p, likedIds.has(p.id), savedIds.has(p.id))),
+      items: page.map((p) =>
+        this.serializePost(p, likedIds.has(p.id), savedIds.has(p.id))
+      ),
       nextCursor:
         hasMore && last
-          ? this.encodeCursor(last.createdAt, last.id, popular ? last.likeCount : undefined)
+          ? this.encodeCursor(
+              last.createdAt,
+              last.id,
+              popular ? last.likeCount : undefined
+            )
           : null,
       hasMore,
     };
@@ -202,7 +227,7 @@ export class PostsService {
       include: POST_INCLUDE,
     });
 
-    if (!post) throw new NotFoundException('Post not found.');
+    if (!post) throw new NotFoundException("Post not found.");
 
     const { likedIds, savedIds } = await this.viewerState(userId, [postId]);
     return this.serializePost(post, likedIds.has(postId), savedIds.has(postId));
@@ -216,30 +241,39 @@ export class PostsService {
    * Cloudinary uploads run before the DB transaction. If anything fails afterwards,
    * uploads that are not referenced by a MediaAsset row are deleted.
    */
-  async create(userId: string, dto: CreatePostDto, files: Express.Multer.File[] = []) {
+  async create(
+    userId: string,
+    dto: CreatePostDto,
+    files: Express.Multer.File[] = []
+  ) {
     const caption = dto.caption?.trim();
 
-    if (!caption) throw new BadRequestException('Post caption is required.');
+    if (!caption) throw new BadRequestException("Post caption is required.");
     if (caption.length > 2200) {
-      throw new BadRequestException('Post caption cannot exceed 2200 characters.');
+      throw new BadRequestException(
+        "Post caption cannot exceed 2200 characters."
+      );
     }
     if (files.length > MAX_IMAGES_PER_POST) {
       throw new BadRequestException(
-        `A post can contain a maximum of ${MAX_IMAGES_PER_POST} images.`,
+        `A post can contain a maximum of ${MAX_IMAGES_PER_POST} images.`
       );
     }
 
     const user = await this.prisma.user.findFirst({
-      where: { id: userId, status: 'ACTIVE', deletedAt: null },
+      where: { id: userId, status: "ACTIVE", deletedAt: null },
       select: { id: true, role: true },
     });
-    if (!user) throw new ForbiddenException('Your account is not active.');
+    if (!user) throw new ForbiddenException("Your account is not active.");
 
     const cta = dto.cta ?? PostCta.NONE;
-    const ctaNeedsGallery = cta === PostCta.VIEW_GALLERY || cta === PostCta.BUY_PHOTO;
+    const ctaNeedsGallery =
+      cta === PostCta.VIEW_GALLERY || cta === PostCta.BUY_PHOTO;
 
     if (ctaNeedsGallery && !dto.galleryId) {
-      throw new BadRequestException('A gallery ID is required for this call to action.');
+      throw new BadRequestException(
+        "A gallery ID is required for this call to action."
+      );
     }
 
     if (dto.galleryId) {
@@ -249,7 +283,7 @@ export class PostsService {
         where: { id: dto.galleryId, isPublished: true },
         select: { id: true },
       });
-      if (!gallery) throw new NotFoundException('Published gallery not found.');
+      if (!gallery) throw new NotFoundException("Published gallery not found.");
     }
 
     const uploaded: FinetakeUploadResult[] = [];
@@ -259,19 +293,24 @@ export class PostsService {
 
       // Validate Cloudinary metadata before opening the transaction.
       const mediaRows = uploaded.map((asset, position) => {
+        const storageKey = asset.public_id;
+
         if (
-          !asset.publicId ||
+          !storageKey ||
           !asset.format ||
-          !asset.width ||
-          !asset.height ||
+          asset.width == null ||
+          asset.height == null ||
           !Number.isFinite(asset.bytes)
         ) {
-          throw new InternalServerErrorException('Image upload returned incomplete metadata.');
+          throw new InternalServerErrorException(
+            "Image upload returned incomplete metadata."
+          );
         }
+
         return {
           position,
-          storageKey: asset.publicId,
-          mime: MIME_BY_FORMAT[asset.format] ?? 'image/jpeg',
+          storageKey,
+          mime: MIME_BY_FORMAT[asset.format] ?? "image/jpeg",
           width: asset.width,
           height: asset.height,
           bytes: asset.bytes,
@@ -295,7 +334,7 @@ export class PostsService {
             const mediaAsset = await tx.mediaAsset.create({
               data: {
                 ownerId: user.id,
-                kind: 'POST_IMAGE',
+                kind: "POST_IMAGE",
                 storageKey: row.storageKey,
                 mime: row.mime,
                 width: row.width,
@@ -305,7 +344,11 @@ export class PostsService {
             });
 
             await tx.postMedia.create({
-              data: { postId: post.id, assetId: mediaAsset.id, position: row.position },
+              data: {
+                postId: post.id,
+                assetId: mediaAsset.id,
+                position: row.position,
+              },
             });
           }
 
@@ -315,7 +358,7 @@ export class PostsService {
           });
         },
         // Prisma's default is 5s, too tight for up to 21 queries on a remote DB.
-        { maxWait: 5_000, timeout: 20_000 },
+        { maxWait: 5_000, timeout: 20_000 }
       );
 
       return this.serializePost(created, false, false);
@@ -331,8 +374,8 @@ export class PostsService {
       }
 
       this.logger.error(
-        'Failed to create Finetake post.',
-        error instanceof Error ? error.stack : String(error),
+        "Failed to create Finetake post.",
+        error instanceof Error ? error.stack : String(error)
       );
       throw error;
     }
@@ -344,16 +387,16 @@ export class PostsService {
       where: { id: postId, deletedAt: null },
       select: { id: true, authorId: true },
     });
-    if (!post) throw new NotFoundException('Post not found.');
+    if (!post) throw new NotFoundException("Post not found.");
 
-    await this.assertOwnerOrAdmin(post.authorId, userId, 'post');
+    await this.assertOwnerOrAdmin(post.authorId, userId, "post");
 
     await this.prisma.post.updateMany({
       where: { id: postId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
 
-    return { success: true, message: 'Post deleted successfully.' };
+    return { success: true, message: "Post deleted successfully." };
   }
 
   // ---------------------------------------------------------------------------
@@ -410,11 +453,16 @@ export class PostsService {
   }
 
   async unsave(postId: string, userId: string) {
-    const result = await this.prisma.save.deleteMany({ where: { userId, postId } });
+    const result = await this.prisma.save.deleteMany({
+      where: { userId, postId },
+    });
     return { success: true, saved: false, removed: result.count > 0 };
   }
 
-  async savedPosts(userId: string, query: { cursor?: string; limit?: number | string } = {}) {
+  async savedPosts(
+    userId: string,
+    query: { cursor?: string; limit?: number | string } = {}
+  ) {
     const limit = this.clampLimit(query.limit);
     const c = query.cursor ? this.decodeCursor(query.cursor) : null;
 
@@ -432,7 +480,7 @@ export class PostsService {
         post: { deletedAt: null, author: ACTIVE_AUTHOR },
       },
       include: { post: { include: POST_INCLUDE } },
-      orderBy: [{ createdAt: 'desc' }, { postId: 'desc' }],
+      orderBy: [{ createdAt: "desc" }, { postId: "desc" }],
       take: limit + 1,
     });
 
@@ -441,14 +489,17 @@ export class PostsService {
 
     const { likedIds } = await this.viewerState(
       userId,
-      page.map((s) => s.postId),
+      page.map((s) => s.postId)
     );
 
     const last = page[page.length - 1];
 
     return {
-      items: page.map((s) => this.serializePost(s.post, likedIds.has(s.postId), true)),
-      nextCursor: hasMore && last ? this.encodeCursor(last.createdAt, last.postId) : null,
+      items: page.map((s) =>
+        this.serializePost(s.post, likedIds.has(s.postId), true)
+      ),
+      nextCursor:
+        hasMore && last ? this.encodeCursor(last.createdAt, last.postId) : null,
       hasMore,
     };
   }
@@ -457,7 +508,10 @@ export class PostsService {
   // Comments
   // ---------------------------------------------------------------------------
 
-  async comments(postId: string, query: { cursor?: string; limit?: number | string } = {}) {
+  async comments(
+    postId: string,
+    query: { cursor?: string; limit?: number | string } = {}
+  ) {
     await this.ensurePostExists(postId);
 
     const limit = this.clampLimit(query.limit);
@@ -478,7 +532,7 @@ export class PostsService {
           : {}),
       },
       include: { author: { select: AUTHOR_SELECT } },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: limit + 1,
     });
 
@@ -488,7 +542,8 @@ export class PostsService {
 
     return {
       items: page.map((c) => this.serializeComment(c)),
-      nextCursor: hasMore && last ? this.encodeCursor(last.createdAt, last.id) : null,
+      nextCursor:
+        hasMore && last ? this.encodeCursor(last.createdAt, last.id) : null,
       hasMore,
     };
   }
@@ -496,9 +551,9 @@ export class PostsService {
   async addComment(postId: string, userId: string, dto: CreateCommentDto) {
     const body = dto.body?.trim();
 
-    if (!body) throw new BadRequestException('Comment cannot be empty.');
+    if (!body) throw new BadRequestException("Comment cannot be empty.");
     if (body.length > 1000) {
-      throw new BadRequestException('Comment cannot exceed 1000 characters.');
+      throw new BadRequestException("Comment cannot exceed 1000 characters.");
     }
 
     await this.ensurePostExists(postId);
@@ -526,9 +581,9 @@ export class PostsService {
       where: { id: commentId, postId, deletedAt: null },
       select: { id: true, postId: true, authorId: true },
     });
-    if (!comment) throw new NotFoundException('Comment not found.');
+    if (!comment) throw new NotFoundException("Comment not found.");
 
-    await this.assertOwnerOrAdmin(comment.authorId, userId, 'comment');
+    await this.assertOwnerOrAdmin(comment.authorId, userId, "comment");
 
     await this.prisma.$transaction(async (tx) => {
       const result = await tx.comment.updateMany({
@@ -544,7 +599,7 @@ export class PostsService {
       }
     });
 
-    return { success: true, message: 'Comment deleted successfully.' };
+    return { success: true, message: "Comment deleted successfully." };
   }
 
   // ---------------------------------------------------------------------------
@@ -555,35 +610,41 @@ export class PostsService {
     return Math.min(Math.max(Number(limit) || 20, 1), 50);
   }
 
-  private encodeCursor(createdAt: Date, id: string, likeCount?: number): string {
+  private encodeCursor(
+    createdAt: Date,
+    id: string,
+    likeCount?: number
+  ): string {
     return Buffer.from(
       JSON.stringify({
         t: createdAt.toISOString(),
         id,
         ...(likeCount !== undefined ? { l: likeCount } : {}),
-      }),
-    ).toString('base64url');
+      })
+    ).toString("base64url");
   }
 
   private decodeCursor(raw: string): DecodedCursor {
     try {
-      const parsed = JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')) as {
+      const parsed = JSON.parse(
+        Buffer.from(raw, "base64url").toString("utf8")
+      ) as {
         t?: unknown;
         id?: unknown;
         l?: unknown;
       };
       const createdAt = new Date(String(parsed.t));
 
-      if (typeof parsed.id !== 'string' || Number.isNaN(createdAt.getTime())) {
-        throw new Error('bad cursor');
+      if (typeof parsed.id !== "string" || Number.isNaN(createdAt.getTime())) {
+        throw new Error("bad cursor");
       }
       return {
         createdAt,
         id: parsed.id,
-        likeCount: typeof parsed.l === 'number' ? parsed.l : undefined,
+        likeCount: typeof parsed.l === "number" ? parsed.l : undefined,
       };
     } catch {
-      throw new BadRequestException('Invalid cursor.');
+      throw new BadRequestException("Invalid cursor.");
     }
   }
 
@@ -609,14 +670,18 @@ export class PostsService {
     return { likedIds, savedIds };
   }
 
-  private async assertOwnerOrAdmin(ownerId: string, userId: string, what: 'post' | 'comment') {
+  private async assertOwnerOrAdmin(
+    ownerId: string,
+    userId: string,
+    what: "post" | "comment"
+  ) {
     if (ownerId === userId) return;
 
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       select: { role: true },
     });
-    if (!user) throw new NotFoundException('User not found.');
+    if (!user) throw new NotFoundException("User not found.");
 
     if (user.role !== Role.SUPER_ADMIN) {
       throw new ForbiddenException(`You cannot delete another user’s ${what}.`);
@@ -628,7 +693,7 @@ export class PostsService {
       where: { id: postId, deletedAt: null, author: ACTIVE_AUTHOR },
       select: { id: true },
     });
-    if (!post) throw new NotFoundException('Post not found.');
+    if (!post) throw new NotFoundException("Post not found.");
     return post;
   }
 
@@ -653,7 +718,9 @@ export class PostsService {
   // ---------------------------------------------------------------------------
 
   private avatarUrl(storageKey?: string | null): string | null {
-    return storageKey ? this.cloudinary.getPublicImageUrl(storageKey, 200) : null;
+    return storageKey
+      ? this.cloudinary.getPublicImageUrl(storageKey, 200)
+      : null;
   }
 
   private serializeAuthor(a: AuthorRow) {
@@ -667,7 +734,11 @@ export class PostsService {
     };
   }
 
-  private serializePost(post: PostWithRelations, likedByMe: boolean, savedByMe: boolean) {
+  private serializePost(
+    post: PostWithRelations,
+    likedByMe: boolean,
+    savedByMe: boolean
+  ) {
     return {
       id: post.id,
       type: post.type,
@@ -720,16 +791,24 @@ export class PostsService {
    * Uploads in small parallel batches. Every successful upload is pushed to `uploaded`
    * (in file order) so the caller can clean up if a later step fails.
    */
-  private async uploadImages(files: Express.Multer.File[], uploaded: FinetakeUploadResult[]) {
+  private async uploadImages(
+    files: Express.Multer.File[],
+    uploaded: FinetakeUploadResult[]
+  ) {
     for (let i = 0; i < files.length; i += UPLOAD_CONCURRENCY) {
       const batch = files.slice(i, i + UPLOAD_CONCURRENCY);
       const results = await Promise.allSettled(
-        batch.map((file) => this.cloudinary.uploadMedia(file, FinetakeUploadType.POST_IMAGE)),
+        batch.map((file) =>
+          this.cloudinary.uploadMedia(
+            file,
+            FinetakeUploadType.COMMUNITY_POST_IMAGE
+          )
+        )
       );
 
       let failure: unknown;
       for (const r of results) {
-        if (r.status === 'fulfilled') uploaded.push(r.value);
+        if (r.status === "fulfilled") uploaded.push(r.value);
         else if (failure === undefined) failure = r.reason;
       }
       if (failure !== undefined) throw failure;
@@ -740,37 +819,116 @@ export class PostsService {
   private async cleanupUnreferencedUploads(assets: FinetakeUploadResult[]) {
     if (assets.length === 0) return;
 
-    const keys = assets.map((a) => a.publicId);
+    // Cloudinary uses public_id, not publicId.
+    const validAssets = assets.filter(
+      (asset) =>
+        typeof asset.public_id === "string" && asset.public_id.length > 0
+    );
+
+    if (validAssets.length === 0) return;
+
+    const keys = validAssets.map((asset) => asset.public_id);
 
     try {
       const referenced = await this.prisma.mediaAsset.findMany({
-        where: { storageKey: { in: keys } },
+        where: {
+          storageKey: { in: keys },
+        },
         select: { storageKey: true },
       });
-      const keep = new Set(referenced.map((r) => r.storageKey));
+
+      const keep = new Set(referenced.map((asset) => asset.storageKey));
 
       await Promise.allSettled(
-        assets
-          .filter((a) => !keep.has(a.publicId))
-          .map(async (a) => {
+        validAssets
+          .filter((asset) => !keep.has(asset.public_id))
+          .map(async (asset) => {
             try {
-              await this.cloudinary.delete(a.publicId);
+              await this.cloudinary.deleteMedia(asset.public_id, "image");
             } catch (error) {
               this.logger.warn(
-                `Could not clean up Cloudinary asset ${a.publicId}: ${
+                `Could not clean up Cloudinary asset ${asset.public_id}: ${
                   error instanceof Error ? error.message : String(error)
-                }`,
+                }`
               );
             }
-          }),
+          })
       );
     } catch (error) {
-      // Log the keys so orphans can be removed manually if the DB is unreachable.
       this.logger.warn(
-        `Orphan cleanup skipped for [${keys.join(', ')}]: ${
+        `Orphan cleanup skipped for [${keys.join(", ")}]: ${
           error instanceof Error ? error.message : String(error)
-        }`,
+        }`
       );
     }
+  }
+
+  async editComment(
+    postId: string,
+    commentId: string,
+    userId: string,
+    dto: UpdateCommentDto
+  ) {
+    const body = dto.body?.trim();
+
+    if (!body) {
+      throw new BadRequestException("Comment cannot be empty.");
+    }
+
+    if (body.length > 1000) {
+      throw new BadRequestException("Comment cannot exceed 1000 characters.");
+    }
+
+    const comment = await this.prisma.comment.findFirst({
+      where: {
+        id: commentId,
+        postId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        authorId: true,
+      },
+    });
+
+    if (!comment) {
+      throw new NotFoundException("Comment not found.");
+    }
+
+    await this.assertOwnerOrAdmin(comment.authorId, userId, "comment");
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.comment.updateMany({
+        where: {
+          id: commentId,
+          postId,
+          deletedAt: null,
+        },
+        data: { body },
+      });
+
+      if (result.count === 0) {
+        throw new NotFoundException("Comment not found.");
+      }
+
+      return tx.comment.findFirst({
+        where: {
+          id: commentId,
+          postId,
+          deletedAt: null,
+        },
+        include: {
+          author: {
+            select: AUTHOR_SELECT,
+          },
+        },
+      });
+    });
+
+    if (!updated) {
+      throw new NotFoundException("Comment not found.");
+    }
+
+    return this.serializeComment(updated);
   }
 }

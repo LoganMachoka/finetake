@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module';
 import { PostsController } from './posts.controller';
 import { PostsService } from './posts.service';
-import { FinetakeCloudinaryModule } from 'src/storage/storage.module';
+import { FinetakeCloudinaryModule } from 'src/shared/cloudinary/cloudinary.module';
 
 @Module({
   imports: [

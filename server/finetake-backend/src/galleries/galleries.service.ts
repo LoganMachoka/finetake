@@ -15,12 +15,9 @@ import { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateGalleryDto, UpdateGalleryDto } from './dto/galleries.dto';
 import {
-  extFromMime,
   FinetakeCloudinaryService,
   FinetakeUploadResult,
-  mimeFromFormat,
-} from '../storage/storage.service';
-
+} from 'src/shared/cloudinary/cloudinary.service';
 
 const ACTIVE_OWNER = { status: 'ACTIVE', deletedAt: null } as const;
 
@@ -32,6 +29,40 @@ const GALLERY_ROW_INCLUDE = {
 // Each request buffers every file in RAM (Multer memoryStorage), so keep this low.
 const MAX_FILES_PER_REQUEST = 10;
 const UPLOAD_CONCURRENCY = 2; // photos in flight; each photo is 2 Cloudinary uploads
+
+// -----------------------------------------------------------------------------
+// Media format <-> MIME helpers
+// -----------------------------------------------------------------------------
+
+/**
+ * Cloudinary's `format` (the value stored in `MediaAsset.mime`'s source)
+ * mapped to the MIME type we persist. Covers every format the gallery
+ * upload configs allow; falls back to `image/jpeg` for unknowns.
+ */
+const MIME_BY_FORMAT: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  avif: 'image/avif',
+};
+
+/** Stored MIME -> file extension for downloads. Reverse of the map above. */
+const EXT_BY_MIME: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+};
+
+function mimeFromFormat(format: string | undefined | null): string {
+  if (!format) return 'image/jpeg';
+  return MIME_BY_FORMAT[format.toLowerCase()] ?? 'image/jpeg';
+}
+
+function extFromMime(mime: string): string | null {
+  return EXT_BY_MIME[mime.toLowerCase()] ?? null;
+}
 
 @Injectable()
 export class GalleriesService {
@@ -390,9 +421,12 @@ export class GalleriesService {
 
       return photo.id;
     } catch (error) {
+      // Originals are uploaded as `authenticated` (private), thumbs as `upload` (public),
+      // so the type must match at destroy time or Cloudinary reports `not found` and the
+      // asset is silently orphaned.
       await Promise.allSettled([
-        this.cloudinary.delete(original.publicId),
-        this.cloudinary.delete(thumb.publicId),
+        this.cloudinary.deleteMedia(original.publicId, 'image', 'authenticated'),
+        this.cloudinary.deleteMedia(thumb.publicId, 'image', 'upload'),
       ]);
       throw error;
     }

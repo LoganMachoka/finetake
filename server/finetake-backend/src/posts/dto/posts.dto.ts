@@ -90,3 +90,13 @@ export class CreateCommentDto {
   @Length(1, 1000)
   body: string;
 }
+
+export class UpdateCommentDto {
+  @ApiProperty({
+    description: 'Updated comment text',
+    maxLength: 1000,
+  })
+  @IsString()
+  @Length(1, 1000)
+  body: string;
+}

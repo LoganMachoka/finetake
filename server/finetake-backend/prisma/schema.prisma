@@ -49,6 +49,8 @@ enum AssetKind {
   EDITING_AFTER
   PRINT_PREVIEW
   RESOURCE_FILE
+  STORY_IMAGE
+  STORY_VIDEO
 }
 
 // NEW: thumbnails/watermarks are generated async; never show a photo before it is ACTIVE
@@ -108,6 +110,8 @@ model User {
   followers     Follow[]        @relation("following")
   following     Follow[]        @relation("follower")
   assets        MediaAsset[]
+  stories     Story[]
+  storyViews  StoryView[]
 }
 
 model RefreshToken {
@@ -144,6 +148,7 @@ model MediaAsset {
   storageProvider String    @default("CLOUDINARY")
   resourceType    String    @default("image")
   deliveryType    String    @default("upload")
+  story           Story?
   mime            String
   width           Int?
   height          Int?
@@ -336,4 +341,35 @@ model AuditLog {
 
   @@index([entity, entityId])
   @@index([actorId, createdAt])
+}
+
+model Story {
+  id          String    @id @default(uuid()) @db.Uuid
+  authorId    String    @db.Uuid
+  assetId     String    @unique @db.Uuid
+  caption     String?   @db.VarChar(500)
+  createdAt   DateTime  @default(now())
+  expiresAt   DateTime
+  deletedAt   DateTime?
+
+  author      User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  asset       MediaAsset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  views       StoryView[]
+
+  @@index([expiresAt])
+  @@index([authorId, expiresAt])
+  @@index([createdAt(sort: Desc)])
+}
+
+model StoryView {
+  id        String   @id @default(uuid()) @db.Uuid
+  storyId   String   @db.Uuid
+  viewerId  String   @db.Uuid
+  viewedAt  DateTime @default(now())
+
+  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  viewer    User     @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@unique([storyId, viewerId])
+  @@index([viewerId, viewedAt(sort: Desc)])
 }
