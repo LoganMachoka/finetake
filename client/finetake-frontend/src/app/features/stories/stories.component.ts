@@ -9,6 +9,7 @@ import {
   ViewChild,
   computed,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import {
@@ -18,9 +19,11 @@ import {
   ValidationErrors,
   Validators,
 } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
 import { Subject, takeUntil } from 'rxjs';
 import { CreateStoryDto, Story, StoryFeedGroup } from '../../core/models/story.model';
 import { StoriesService } from '../../core/services/stories.service';
+import { AuthService } from '../../core/services/auth.service';
 import { Toast } from '../../core/services/toast.service';
 
 const IMAGE_DURATION_MS = 6000;
@@ -30,15 +33,21 @@ const MAX_FILE_BYTES = 50 * 1024 * 1024;
 @Component({
   selector: 'app-stories',
   standalone: true,
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, RouterLink],
   templateUrl: './stories.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
 })
 export class StoriesComponent implements OnInit, OnDestroy {
   private readonly storiesService = inject(StoriesService);
+  private readonly auth = inject(AuthService);
+  private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly toast = inject(Toast);
   private readonly destroy$ = new Subject<void>();
+
+  /** true when rendered inside another page (e.g. the home feed) */
+  readonly embedded = input(false);
 
   @ViewChild('fileInput') private fileInput?: ElementRef<HTMLInputElement>;
   @ViewChild('viewerVideo') private viewerVideo?: ElementRef<HTMLVideoElement>;
@@ -85,7 +94,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
   // ───────────────────────── lifecycle ─────────────────────────
   ngOnInit(): void {
     this.loadFeed();
-    this.loadMyStories();
+    if (this.auth.isAuthed()) this.loadMyStories();
   }
 
   ngOnDestroy(): void {
@@ -97,22 +106,38 @@ export class StoriesComponent implements OnInit, OnDestroy {
   }
 
   // ───────────────────────── data ─────────────────────────
+  // When embedded (home feed) the tray is secondary content, so load failures stay silent.
   loadFeed(): void {
     this.storiesService
       .getFeed()
       .pipe(takeUntil(this.destroy$))
-      .subscribe({ error: (e) => this.toast.error(e, e?.message || 'Could not load stories.') });
+      .subscribe({
+        error: (e) => {
+          if (!this.embedded()) this.toast.error(e, e?.message || 'Could not load stories.');
+        },
+      });
   }
 
   loadMyStories(): void {
     this.storiesService
       .getMyStories()
       .pipe(takeUntil(this.destroy$))
-      .subscribe({ error: (e) => this.toast.error(e, e?.message || 'Could not load your stories.') });
+      .subscribe({
+        error: (e) => {
+          if (!this.embedded()) this.toast.error(e, e?.message || 'Could not load your stories.');
+        },
+      });
+  }
+
+  private requireAuth(): boolean {
+    if (this.auth.isAuthed()) return true;
+    this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+    return false;
   }
 
   // ───────────────────────── composer ─────────────────────────
   openComposer(): void {
+    if (!this.requireAuth()) return;
     this.composerOpen.set(true);
   }
 
@@ -237,6 +262,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
   }
 
   openMyStories(): void {
+    if (!this.requireAuth()) return;
     const mine = this.myStories();
     if (!mine.length) {
       this.openComposer();
@@ -386,7 +412,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
   }
 
   private markViewed(story: Story | undefined): void {
-    if (!story || story.viewed || this.viewingOwn()) return;
+    if (!story || story.viewed || this.viewingOwn() || !this.auth.isAuthed()) return;
     this.storiesService
       .recordView(story.id)
       .pipe(takeUntil(this.destroy$))
@@ -406,6 +432,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
             )
           );
         },
+        error: () => undefined,
       });
   }
 

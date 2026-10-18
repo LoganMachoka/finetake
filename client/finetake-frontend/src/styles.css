@@ -19,3 +19,6 @@
   .card { @apply rounded-2xl bg-white shadow-sm ring-1 ring-ink/5; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
+
+html, body { height: 100%; }
+body { margin: 0; font-family: Roboto, "Helvetica Neue", sans-serif; }

@@ -6,6 +6,7 @@ import { Creator, Post } from '../../core/models/models';
 import { Toast } from '../../core/services/toast.service';
 import { AvatarComponent, EmptyComponent, InViewDirective, VerifiedComponent } from '../../shared/ui';
 import { PostCardComponent } from './post-card.component';
+import { StoriesComponent } from '../stories/stories.component'; // adjust path if needed
 import { Api } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -28,7 +29,8 @@ const SECTIONS = [
     VerifiedComponent,
     EmptyComponent,
     InViewDirective,
-  ],
+    StoriesComponent
+],
   templateUrl: './feed.component.html',
 })
 export class FeedPage implements OnInit {
