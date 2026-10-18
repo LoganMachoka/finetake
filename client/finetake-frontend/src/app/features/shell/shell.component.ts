@@ -24,6 +24,7 @@ export class ShellComponent {
       { path: '/discover', label: 'Discover', icon: 'compass' },
       { path: '/my-photos', label: 'My photos', icon: 'image' },
       { path: '/saved', label: 'Saved', icon: 'bookmark' },
+      { path: '/stories', label: 'Stories', icon: 'bookmark' },
     ];
     return this.auth.isCreator()
       ? [...base, { path: '/studio', label: 'Studio', icon: 'camera' }]

@@ -58,7 +58,26 @@ export class AuthPage {
       const r = this.returnUrl();
       this.router.navigateByUrl(r && r.startsWith('/') && !r.startsWith('//') ? r : '/');
     } catch (e: any) {
-      this.toast.error(e, e?.status === 401 ? 'Wrong email or password.' : e?.status === 429 ? 'Too many attempts. Wait a minute and try again.' : undefined);
-    } finally { this.busy.set(false); }
+      console.error('Authentication failed:', {
+        status: e?.status,
+        message: e?.message,
+        error: e?.error,
+        url: e?.url,
+      });
+    
+      const message =
+        e?.error?.message ??
+        (e?.status === 0
+          ? 'Cannot connect to the server.'
+          : e?.status === 401
+            ? 'Wrong email or password.'
+            : e?.status === 429
+              ? 'Too many attempts. Wait a minute and try again.'
+              : 'Authentication failed. Check the browser console.');
+    
+      this.toast.error(message);
+    } finally {
+      this.busy.set(false);
+    }
   }
 }

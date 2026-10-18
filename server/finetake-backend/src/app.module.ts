@@ -18,6 +18,7 @@ import { PostsModule } from './posts/posts.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { UsersModule } from './users/users.module';
 import { FinetakeCloudinaryModule } from './shared/cloudinary/cloudinary.module';
+import { StoriesModule } from './stories/stories.module';
 
 @Module({
   imports: [
@@ -34,6 +35,9 @@ import { FinetakeCloudinaryModule } from './shared/cloudinary/cloudinary.module'
     ScheduleModule.forRoot(),
     PrismaModule, CommonModule, FinetakeCloudinaryModule,
     AuthModule, UsersModule, PostsModule, GalleriesModule, PaymentsModule,
+    ScheduleModule.forRoot(),
+    StoriesModule,
+
   ],
   controllers: [HealthController],
   providers: [

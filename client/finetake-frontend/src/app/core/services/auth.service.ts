@@ -1,43 +1,118 @@
+
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SessionUser } from '../models/models';
 
-interface AuthResponse { accessToken: string; user: SessionUser }
-export interface RegisterInput { email: string; password: string; handle: string; displayName: string; role: 'CUSTOMER' | 'PHOTOGRAPHER' | 'EDITOR' | 'STUDIO' }
+interface AuthResponse {
+  accessToken: string;
+  user: SessionUser;
+}
 
-/**
- * The access token lives ONLY in memory (never localStorage), so XSS cannot exfiltrate a long-lived credential.
- * The session survives reloads through the httpOnly refresh cookie (see restore()).
- */
+export interface RegisterInput {
+  email: string;
+  password: string;
+  handle: string;
+  displayName: string;
+  role: 'CUSTOMER' | 'PHOTOGRAPHER' | 'EDITOR' | 'STUDIO';
+}
+
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
+
   private token: string | null = null;
   private inflight: Promise<boolean> | null = null;
 
   readonly user = signal<SessionUser | null>(null);
-  readonly isAuthed = computed(() => !!this.user());
-  readonly isCreator = computed(() => ['PHOTOGRAPHER', 'STUDIO'].includes(this.user()?.role ?? ''));
+  readonly isAuthed = computed(() => !!this.token && !!this.user());
+  readonly isCreator = computed(() =>
+    ['PHOTOGRAPHER', 'STUDIO'].includes(this.user()?.role ?? '')
+  );
 
-  get accessToken() { return this.token; }
+  get accessToken(): string | null {
+    return this.token;
+  }
 
-  private apply(r: AuthResponse) { this.token = r.accessToken; this.user.set(r.user); }
+  private apply(response: AuthResponse): void {
+    this.token = response.accessToken;
+    this.user.set(response.user);
+  }
 
-  async login(email: string, password: string) { this.apply(await firstValueFrom(this.http.post<AuthResponse>('/api/v1/auth/login', { email, password }))); }
-  async register(input: RegisterInput) { this.apply(await firstValueFrom(this.http.post<AuthResponse>('/api/v1/auth/register', input))); }
+  async login(email: string, password: string): Promise<void> {
+    const response = await firstValueFrom(
+      this.http.post<AuthResponse>(
+        '/api/v1/auth/login',
+        { email, password },
+        { withCredentials: true }
+      )
+    );
 
-  /** Called once at startup and by the interceptor on 401. Concurrent callers share one request (refresh tokens rotate). */
+    this.apply(response);
+  }
+
+  async register(input: RegisterInput): Promise<void> {
+    const response = await firstValueFrom(
+      this.http.post<AuthResponse>(
+        '/api/v1/auth/register',
+        input,
+        { withCredentials: true }
+      )
+    );
+
+    this.apply(response);
+  }
+
   restore(): Promise<boolean> {
-    return (this.inflight ??= firstValueFrom(this.http.post<AuthResponse>('/api/v1/auth/refresh', {}))
-      .then((r) => { this.apply(r); return true; })
-      .catch(() => { this.clear(); return false; })
-      .finally(() => { this.inflight = null; }));
+    if (this.inflight) {
+      return this.inflight;
+    }
+
+    this.inflight = firstValueFrom(
+      this.http.post<AuthResponse>(
+        '/api/v1/auth/refresh',
+        {},
+        { withCredentials: true }
+      )
+    )
+      .then((response) => {
+        if (!response?.accessToken || !response?.user) {
+          this.clear();
+          return false;
+        }
+
+        this.apply(response);
+        return true;
+      })
+      .catch(() => {
+        this.clear();
+        return false;
+      })
+      .finally(() => {
+        this.inflight = null;
+      });
+
+    return this.inflight;
   }
 
-  async logout() {
-    await firstValueFrom(this.http.post('/api/v1/auth/logout', {})).catch(() => undefined);
-    this.clear();
+  async logout(): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.post(
+          '/api/v1/auth/logout',
+          {},
+          { withCredentials: true }
+        )
+      );
+    } catch {
+      // Clear the local session even if the server request fails.
+    } finally {
+      this.clear();
+    }
   }
-  clear() { this.token = null; this.user.set(null); }
+
+  clear(): void {
+    this.token = null;
+    this.user.set(null);
+  }
 }

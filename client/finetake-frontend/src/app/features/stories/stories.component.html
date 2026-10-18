@@ -1,0 +1,329 @@
+<div class="space-y-4">
+
+  <div>
+    <h2 class="text-2xl font-bold">Stories</h2>
+    <p class="text-sm text-finetake-text-muted mt-0.5">Moments that disappear after 24 hours.</p>
+  </div>
+
+  <!-- Story tray -->
+  <section class="bg-white rounded-2xl shadow-card px-4 py-4" aria-label="Stories">
+    @if (loading()) {
+      <ul class="flex gap-4 overflow-hidden" aria-busy="true">
+        @for (i of [1, 2, 3, 4, 5, 6, 7]; track i) {
+          <li class="shrink-0 w-[76px] flex flex-col items-center gap-2 animate-pulse">
+            <span class="w-[72px] h-[72px] rounded-full bg-finetake-bg"></span>
+            <span class="h-2.5 w-12 rounded bg-finetake-bg"></span>
+          </li>
+        }
+      </ul>
+    } @else {
+      <ul class="flex gap-4 overflow-x-auto snap-x pb-1 -mx-1 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+
+        <!-- Your story -->
+        @let own = myStories()[0];
+        <li class="snap-start shrink-0 w-[76px] text-center">
+          <div class="relative mx-auto w-[72px] h-[72px]">
+            <button
+              type="button"
+              (click)="openMyStories()"
+              [attr.aria-label]="myStories().length ? 'View your story' : 'Create a story'"
+              class="block w-full h-full rounded-full p-[3px] active:scale-95 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-finetake-coral focus-visible:ring-offset-2"
+              [class]="myStories().length
+                ? 'bg-gradient-to-tr from-finetake-amber via-finetake-coral to-finetake-coral'
+                : 'bg-transparent'"
+            >
+              <span class="block w-full h-full rounded-full bg-white p-[2px]">
+                <span class="flex w-full h-full rounded-full overflow-hidden bg-finetake-bg items-center justify-center text-finetake-text-soft text-xl">
+                  @if (own?.media?.url) {
+                    @if (isVideo(own)) {
+                      <video [src]="own.media!.url! + '#t=0.1'" preload="metadata" muted playsinline class="w-full h-full object-cover pointer-events-none"></video>
+                    } @else {
+                      <img [src]="own.media!.url!" alt="" class="w-full h-full object-cover" />
+                    }
+                  } @else {
+                    <span aria-hidden="true">👤</span>
+                  }
+                </span>
+              </span>
+            </button>
+
+            <!-- Add badge (sibling button: nested buttons are invalid HTML) -->
+            <button
+              type="button"
+              (click)="openComposer()"
+              aria-label="Add to your story"
+              class="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-finetake-amber text-white text-sm font-bold leading-none flex items-center justify-center ring-2 ring-white hover:scale-110 active:scale-95 transition"
+            >＋</button>
+          </div>
+          <p class="mt-1.5 text-xs text-finetake-text-muted truncate">Your story</p>
+        </li>
+
+        <!-- Everyone else -->
+        @for (group of sortedFeed(); track group.author.id) {
+          @let cover = group.stories[0];
+          @let seen = isGroupSeen(group);
+          <li class="snap-start shrink-0 w-[76px] text-center">
+            <button
+              type="button"
+              (click)="openGroup(group)"
+              [attr.aria-label]="'Open stories from ' + group.author.id + (seen ? '' : ', new')"
+              class="group block w-full focus:outline-none"
+            >
+              <span
+                class="block mx-auto w-[72px] h-[72px] rounded-full p-[3px] transition group-active:scale-95 group-focus-visible:ring-2 group-focus-visible:ring-finetake-coral group-focus-visible:ring-offset-2"
+                [class]="seen
+                  ? 'bg-finetake-border'
+                  : 'bg-gradient-to-tr from-finetake-amber via-finetake-coral to-finetake-coral'"
+              >
+                <span class="block w-full h-full rounded-full bg-white p-[2px]">
+                  <span class="flex w-full h-full rounded-full overflow-hidden bg-finetake-ink items-center justify-center text-white text-sm font-bold">
+                    @if (cover.media?.url) {
+                      @if (isVideo(cover)) {
+                        <video [src]="cover.media!.url! + '#t=0.1'" preload="metadata" muted playsinline class="w-full h-full object-cover pointer-events-none"></video>
+                      } @else {
+                        <img [src]="cover.media!.url!" alt="" loading="lazy" class="w-full h-full object-cover" />
+                      }
+                    } @else {
+                      {{ initials(group.author.id) }}
+                    }
+                  </span>
+                </span>
+              </span>
+              <span
+                class="mt-1.5 block text-xs truncate"
+                [class]="seen ? 'text-finetake-text-muted' : 'font-semibold text-finetake-ink'"
+              >{{ group.author.id }}</span>
+            </button>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  @if (!loading() && !feed().length) {
+    <div class="text-center py-12 text-finetake-text-muted">
+      <div class="text-3xl mb-2" aria-hidden="true">◎</div>
+      <p class="text-sm font-medium">No stories from others right now</p>
+      <p class="text-xs mt-0.5">Tap the + on your story to share a moment.</p>
+    </div>
+  }
+</div>
+
+<!-- Composer modal -->
+@if (composerOpen()) {
+  <div
+    class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in"
+    (click)="closeComposer()"
+  >
+    <form
+      [formGroup]="storyForm"
+      (ngSubmit)="submit()"
+      (click)="$event.stopPropagation()"
+      novalidate
+      role="dialog"
+      aria-modal="true"
+      aria-label="Create story"
+      class="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-card p-5 max-h-[92dvh] overflow-y-auto animate-slide-up"
+    >
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-lg">New story</h3>
+        <button type="button" (click)="closeComposer()" [disabled]="uploadProgress() !== null"
+          class="w-8 h-8 rounded-full hover:bg-finetake-bg text-finetake-text-muted disabled:opacity-40 transition" aria-label="Close">✕</button>
+      </div>
+
+      <div class="flex gap-4">
+        <!-- Preview / dropzone -->
+        <label
+          class="relative w-32 sm:w-36 aspect-[9/16] shrink-0 rounded-xl overflow-hidden flex items-center justify-center cursor-pointer transition ring-1"
+          [class]="dragging()
+            ? 'ring-2 ring-finetake-coral bg-finetake-coral/10'
+            : 'ring-finetake-border bg-finetake-bg hover:ring-finetake-coral'"
+          (dragover)="onDragOver($event)"
+          (dragleave)="onDragLeave()"
+          (drop)="onDrop($event)"
+        >
+          @if (previewUrl(); as url) {
+            @if (isVideoFile(storyForm.controls.file.value)) {
+              <video [src]="url" class="w-full h-full object-cover" muted playsinline loop autoplay></video>
+            } @else {
+              <img [src]="url" alt="Story preview" class="w-full h-full object-cover" />
+            }
+          } @else {
+            <div class="text-center px-2 text-finetake-text-soft text-xs">
+              <div class="text-2xl mb-1" aria-hidden="true">▧</div>
+              Tap or drop<br />photo / video
+            </div>
+          }
+          <input #fileInput type="file" accept="image/*,video/*" class="sr-only" (change)="onFileSelected($event)" />
+        </label>
+
+        <div class="flex-1 min-w-0 flex flex-col gap-3">
+          @if (storyForm.controls.file.value; as f) {
+            <div class="flex items-center gap-2 text-xs bg-finetake-bg rounded-lg px-3 py-2">
+              <span class="truncate flex-1">{{ f.name }}</span>
+              <span class="text-finetake-text-muted shrink-0">{{ formatBytes(f.size) }}</span>
+              <button type="button" (click)="removeFile()" class="text-finetake-text-muted hover:text-red-600" aria-label="Remove file">✕</button>
+            </div>
+          }
+
+          @if (storyForm.controls.file.touched && storyForm.controls.file.errors; as errs) {
+            <p class="text-xs text-red-600" role="alert">
+              @if (errs['required']) { Choose a photo or video to continue. }
+              @else if (errs['maxSize']) { File must be under 50 MB. }
+              @else if (errs['mimeType']) { Only images and videos are allowed. }
+            </p>
+          }
+
+          <div class="relative">
+            <textarea
+              formControlName="caption"
+              rows="4"
+              maxlength="500"
+              placeholder="Add a caption (optional)"
+              class="w-full resize-none px-4 py-3 pb-6 rounded-xl bg-finetake-bg border border-transparent focus:border-finetake-coral focus:bg-white focus:outline-none text-sm transition"
+            ></textarea>
+            <span class="absolute right-3 bottom-2 text-[10px] text-finetake-text-soft">
+              {{ storyForm.controls.caption.value.length }}/500
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5">
+        @if (uploadProgress() !== null) {
+          <div class="h-1.5 rounded-full bg-finetake-bg overflow-hidden mb-3" role="progressbar"
+            [attr.aria-valuenow]="uploadProgress()" aria-valuemin="0" aria-valuemax="100">
+            <div class="h-full bg-finetake-coral transition-all duration-200" [style.width.%]="uploadProgress()"></div>
+          </div>
+        }
+        <button
+          type="submit"
+          class="w-full px-5 py-3 rounded-full bg-finetake-coral text-white font-semibold text-sm shadow hover:bg-finetake-coral-dark disabled:opacity-50 disabled:cursor-not-allowed transition"
+          [disabled]="storyForm.invalid || uploadProgress() !== null"
+        >
+          @if (uploadProgress() === null) { Publish story } @else { Uploading… {{ uploadProgress() }}% }
+        </button>
+      </div>
+    </form>
+  </div>
+}
+
+<!-- Delete confirmation -->
+@if (pendingDelete()) {
+  <div class="fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4 animate-fade-in" (click)="cancelDelete()">
+    <div
+      class="w-full max-w-xs bg-white rounded-2xl shadow-card p-5 text-center"
+      role="alertdialog" aria-modal="true" aria-label="Delete story"
+      (click)="$event.stopPropagation()"
+    >
+      <h4 class="font-bold">Delete this story?</h4>
+      <p class="text-sm text-finetake-text-muted mt-1">This can't be undone.</p>
+      <div class="mt-4 flex gap-2">
+        <button type="button" (click)="cancelDelete()"
+          class="flex-1 py-2.5 rounded-full bg-finetake-bg text-sm font-semibold hover:bg-finetake-border transition">Cancel</button>
+        <button type="button" (click)="confirmDelete()"
+          class="flex-1 py-2.5 rounded-full bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition">Delete</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Story viewer -->
+@if (activeStory(); as story) {
+  <div
+    class="fixed inset-0 z-50 bg-black sm:bg-black/90 sm:backdrop-blur-sm flex items-center justify-center gap-4 animate-fade-in"
+    role="dialog" aria-modal="true" [attr.aria-label]="'Story by ' + story.author.id"
+    (click)="closeViewer()"
+  >
+    <!-- Desktop prev -->
+    <button type="button" (click)="prevStory(); $event.stopPropagation()" aria-label="Previous"
+      class="hidden sm:flex w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white text-2xl items-center justify-center transition">‹</button>
+
+    <div
+      class="relative h-[100dvh] sm:h-[90dvh] sm:max-h-[860px] aspect-[9/16] max-w-full bg-finetake-ink sm:rounded-2xl overflow-hidden shadow-viewer select-none touch-manipulation"
+      (click)="$event.stopPropagation()"
+    >
+      <!-- Media -->
+      <div class="absolute inset-0 bg-black flex items-center justify-center">
+        @if (isVideo(story) && story.media?.url) {
+          <video #viewerVideo [src]="story.media!.url!" class="w-full h-full object-contain"
+            autoplay playsinline [muted]="muted()" (timeupdate)="onVideoTime($event)" (ended)="nextStory()"></video>
+        } @else if (story.media?.url) {
+          <img [src]="story.media!.url!" [alt]="story.caption || 'Story'" class="w-full h-full object-contain" draggable="false" />
+        }
+      </div>
+
+      <!-- Tap / hold zones (under the controls) -->
+      <div
+        #tapArea
+        class="absolute inset-0 z-[1]"
+        (pointerdown)="onPressStart()"
+        (pointerup)="onPressEnd($event, tapArea)"
+        (pointercancel)="onPressCancel()"
+        (pointerleave)="onPressCancel()"
+        (contextmenu)="$event.preventDefault()"
+      ></div>
+
+      <!-- Top: progress + header -->
+      <div class="absolute top-0 inset-x-0 z-10 p-3 pt-[max(0.75rem,env(safe-area-inset-top))] bg-gradient-to-b from-black/60 to-transparent pointer-events-none">
+        <div class="flex gap-1">
+          @for (s of activeGroup()!.stories; track s.id; let i = $index) {
+            <span class="flex-1 h-[3px] rounded-full bg-white/30 overflow-hidden">
+              <span
+                class="block h-full bg-white"
+                [style.width.%]="i < activeStoryIndex() ? 100 : (i === activeStoryIndex() ? progress() : 0)"
+              ></span>
+            </span>
+          }
+        </div>
+
+        <div class="mt-3 flex items-center gap-2 pointer-events-auto">
+          <div class="w-9 h-9 rounded-full bg-gradient-to-br from-finetake-coral to-finetake-amber flex items-center justify-center text-white text-xs font-bold">
+            {{ initials(story.author.id) }}
+          </div>
+          <div class="min-w-0 leading-tight">
+            <p class="text-sm font-semibold text-white truncate">{{ viewingOwn() ? 'Your story' : story.author.id }}</p>
+            <p class="text-[11px] text-white/70">{{ timeAgo(story.createdAt) }}</p>
+          </div>
+
+          <div class="ml-auto flex items-center gap-1.5">
+            @if (isVideo(story)) {
+              <button type="button" (click)="toggleMute($event)" [attr.aria-label]="muted() ? 'Unmute' : 'Mute'"
+                class="w-9 h-9 rounded-full bg-black/40 hover:bg-black/60 text-white text-sm flex items-center justify-center transition">
+                {{ muted() ? '🔇' : '🔊' }}
+              </button>
+            }
+            @if (viewingOwn()) {
+              <button type="button" (click)="askDelete(story, $event)" aria-label="Delete story"
+                class="w-9 h-9 rounded-full bg-black/40 hover:bg-red-600 text-white text-sm flex items-center justify-center transition">🗑</button>
+            }
+            <button type="button" (click)="closeViewer()" aria-label="Close"
+              class="w-9 h-9 rounded-full bg-black/40 hover:bg-black/60 text-white text-sm flex items-center justify-center transition">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Paused indicator -->
+      @if (paused()) {
+        <div class="absolute inset-0 z-[2] flex items-center justify-center pointer-events-none">
+          <span class="w-16 h-16 rounded-full bg-black/50 text-white text-2xl flex items-center justify-center animate-fade-in">❚❚</span>
+        </div>
+      }
+
+      <!-- Bottom: caption + views -->
+      <div class="absolute bottom-0 inset-x-0 z-10 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-16 bg-gradient-to-t from-black/80 to-transparent text-white pointer-events-none">
+        @if (story.caption) {
+          <p class="text-sm leading-snug text-white/95 break-words">{{ story.caption }}</p>
+        }
+        <p class="mt-2 text-[11px] text-white/60">
+          👁 {{ story.viewCount }} · {{ story.createdAt | date: 'MMM d, h:mm a' }}
+          @if (viewingOwn()) { · {{ timeLeft(story.expiresAt) }} }
+        </p>
+      </div>
+    </div>
+
+    <!-- Desktop next -->
+    <button type="button" (click)="nextStory(); $event.stopPropagation()" aria-label="Next"
+      class="hidden sm:flex w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white text-2xl items-center justify-center transition">›</button>
+  </div>
+}

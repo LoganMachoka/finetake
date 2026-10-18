@@ -16,6 +16,13 @@ export const routes: Routes = [
       { path: 'saved', canActivate: [authGuard], loadComponent: () => import('./features/feed/saved.page').then((m) => m.SavedPage) },
       { path: 'create', canActivate: [authGuard], loadComponent: () => import('./features/compose/compose.page').then((m) => m.ComposePage) },
       { path: 'studio', canActivate: [authGuard, creatorGuard], loadComponent: () => import('./features/studio/studio.page').then((m) => m.StudioPage) },
+      {
+        path: 'stories',
+        loadComponent: () =>
+          import('./features/stories/stories.component').then(
+            (m) => m.StoriesComponent
+          ),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

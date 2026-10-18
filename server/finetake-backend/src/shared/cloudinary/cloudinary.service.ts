@@ -106,7 +106,7 @@ import {
             fetch_format: 'auto',
           },
         },
-        
+
         [FinetakeUploadType.PROFILE_IMAGE]: {
           uploadType,
           maxSizeBytes: 2 * 1024 * 1024,
@@ -409,6 +409,21 @@ import {
           : {}),
       });
     }
+
+    getPublicMediaUrl(
+      publicId: string,
+      resourceType: 'image' | 'video' | 'raw' = 'image',
+    ): string {
+      if (!publicId) {
+        throw new BadRequestException('A media identifier is required.');
+      }
+    
+      return cloudinary.url(publicId, {
+        resource_type: resourceType,
+        type: 'upload',
+        secure: true,
+      });
+    }
   
     /**
      * Streams an authenticated (private) Cloudinary image back to the caller.
@@ -445,49 +460,70 @@ import {
       return Readable.fromWeb(res.body as any);
     }
   
+
     async uploadMedia(
       file: Express.Multer.File,
       uploadType: FinetakeUploadType,
     ): Promise<FinetakeUploadResult> {
       const config = this.getUploadConfig(uploadType);
-  
+    
       if (config.resourceType === 'raw') {
         throw new BadRequestException(
           'Use uploadRaw for resource files',
         );
       }
-  
-      this.validateFile(file, config);
-  
+    
+      const resourceType: 'image' | 'video' =
+        uploadType === FinetakeUploadType.STORY_MEDIA
+          ? file?.mimetype?.startsWith('video/')
+            ? 'video'
+            : 'image'
+          : config.resourceType;
+    
+      const effectiveConfig: FinetakeUploadConfig = {
+        ...config,
+        resourceType,
+      };
+    
+      this.validateFile(file, effectiveConfig);
+    
+      const transformations =
+        uploadType === FinetakeUploadType.STORY_MEDIA &&
+        resourceType === 'video'
+          ? undefined
+          : config.transformations;
+    
       const options: UploadApiOptions = {
         folder: config.folder,
-        resource_type: config.resourceType,
+        resource_type: resourceType,
         allowed_formats: config.allowedFormats,
         unique_filename: true,
         overwrite: false,
         public_id: randomUUID(),
         ...(config.type ? { type: config.type } : {}),
-        ...(config.transformations
-          ? { transformation: config.transformations }
+        ...(transformations
+          ? { transformation: transformations }
           : {}),
       };
-  
+    
       return new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
           options,
           (error, result) => {
             if (error || !result) {
               this.logger.error(
-                `Cloudinary media upload failed: ${error?.message ?? 'Unknown error'}`,
+                `Cloudinary media upload failed: ${
+                  error?.message ?? 'Unknown error'
+                }`,
               );
-  
+    
               return reject(
                 new InternalServerErrorException(
                   'Unable to upload media. Please try again.',
                 ),
               );
             }
-  
+    
             resolve({
               ...result,
               folder: config.folder,
@@ -495,10 +531,11 @@ import {
             });
           },
         );
-  
+    
         stream.end(file.buffer);
       });
     }
+    
   
     /**
      * Uploads a gallery photo twice: an authenticated (private) original and a

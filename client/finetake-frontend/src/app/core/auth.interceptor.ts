@@ -1,27 +1,81 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+
+import {
+  HttpErrorResponse,
+  HttpInterceptorFn,
+  HttpRequest,
+} from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
 import { AuthService } from './services/auth.service';
 
+const AUTH_URLS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+];
 
-const AUTH_URLS = ['/auth/login', '/auth/register', '/auth/refresh', '/auth/logout'];
-const withToken = (req: HttpRequest<unknown>, t: string | null) => (t ? req.clone({ setHeaders: { Authorization: `Bearer ${t}` } }) : req);
+function isAuthRequest(url: string): boolean {
+  return AUTH_URLS.some((path) => url.includes(path));
+}
 
-export const authInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!req.url.startsWith('/api/')) return next(req);
+function withToken(
+  request: HttpRequest<unknown>,
+  token: string | null,
+): HttpRequest<unknown> {
+  let updated = request.clone({ withCredentials: true });
+
+  if (token) {
+    updated = updated.clone({
+      setHeaders: { Authorization: `Bearer ${token}` },
+    });
+  }
+
+  return updated;
+}
+
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  // Supports relative and absolute API URLs.
+  if (!request.url.includes('/api/')) {
+    return next(request);
+  }
+
   const auth = inject(AuthService);
   const router = inject(Router);
-  const isAuthCall = AUTH_URLS.some((u) => req.url.includes(u));
-  const hadToken = !!auth.accessToken;
+  const authCall = isAuthRequest(request.url);
 
-  return next(isAuthCall ? req : withToken(req, auth.accessToken)).pipe(
-    catchError((err: HttpErrorResponse) => {
-      if (err.status !== 401 || isAuthCall || !hadToken) return throwError(() => err);
+  const outgoing = authCall
+    ? request.clone({ withCredentials: true })
+    : withToken(request, auth.accessToken);
+
+  return next(outgoing).pipe(
+    catchError((error: HttpErrorResponse) => {
+      if (
+        error.status !== 401 ||
+        authCall ||
+        request.headers.has('X-Auth-Retry')
+      ) {
+        return throwError(() => error);
+      }
+
       return from(auth.restore()).pipe(
-        switchMap((ok) => {
-          if (!ok) { router.navigate(['/login'], { queryParams: { returnUrl: router.url } }); return throwError(() => err); }
-          return next(withToken(req, auth.accessToken));
+        switchMap((restored) => {
+          const token = auth.accessToken;
+
+          if (!restored || !token) {
+            void router.navigate(['/login'], {
+              queryParams: { returnUrl: router.url },
+            });
+
+            return throwError(() => error);
+          }
+
+          const retryRequest = withToken(request, token).clone({
+            setHeaders: { 'X-Auth-Retry': 'true' },
+          });
+
+          return next(retryRequest);
         }),
       );
     }),

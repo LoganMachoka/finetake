@@ -389,10 +389,18 @@ export class GalleriesService {
       if (!r.width || !r.height) {
         throw new InternalServerErrorException('Image upload returned incomplete metadata.');
       }
+      const publicId = r.publicId ?? (r as any).public_id;
+
+      if (typeof publicId !== 'string' || !publicId.trim()) {
+        throw new InternalServerErrorException(
+          'Cloudinary upload result is missing publicId.',
+        );
+      }
+      
       return {
         ownerId: userId,
         kind,
-        storageKey: r.publicId,
+        storageKey: publicId,
         mime: mimeFromFormat(r.format),
         width: r.width,
         height: r.height,
