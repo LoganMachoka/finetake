@@ -12,6 +12,9 @@ export interface StoryMedia {
 
 export interface StoryAuthor {
   id: string;
+  handle?: string | null;
+  displayName?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface Story {

@@ -106,7 +106,6 @@ export class StoriesComponent implements OnInit, OnDestroy {
   }
 
   // ───────────────────────── data ─────────────────────────
-  // When embedded (home feed) the tray is secondary content, so load failures stay silent.
   loadFeed(): void {
     this.storiesService
       .getFeed()
@@ -222,7 +221,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
   // ───────────────────────── delete ─────────────────────────
   askDelete(story: Story, event: Event): void {
     event.stopPropagation();
-    if (this.activeStory()) this.setPaused(true); // pause viewer behind the dialog
+    if (this.activeStory()) this.setPaused(true);
     this.pendingDelete.set(story);
   }
 
@@ -269,7 +268,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
       return;
     }
     const group = { author: mine[0].author, stories: mine } as StoryFeedGroup;
-    this.viewingOwn.set(true); // must be set before goToStory → markViewed
+    this.viewingOwn.set(true);
     this.queue.set([group]);
     this.queueIndex.set(0);
     this.goToStory(0);
@@ -296,7 +295,6 @@ export class StoriesComponent implements OnInit, OnDestroy {
       return;
     }
 
-    // Move to the next author, or close at the very end
     const nextGroupIdx = this.queueIndex() + 1;
     if (nextGroupIdx < this.queue().length) {
       this.queueIndex.set(nextGroupIdx);
@@ -317,7 +315,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
       this.queueIndex.set(prevGroupIdx);
       this.goToStory(0);
     } else {
-      this.goToStory(0); // restart
+      this.goToStory(0);
     }
   }
 
@@ -328,7 +326,6 @@ export class StoriesComponent implements OnInit, OnDestroy {
     this.startTimer();
   }
 
-  // Hold to pause, tap to navigate
   onPressStart(): void {
     this.pressStartedAt = performance.now();
     this.setPaused(true);
@@ -336,7 +333,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
 
   onPressEnd(e: PointerEvent, area: HTMLElement): void {
     this.setPaused(false);
-    if (performance.now() - this.pressStartedAt > TAP_THRESHOLD_MS) return; // was a hold
+    if (performance.now() - this.pressStartedAt > TAP_THRESHOLD_MS) return;
     const rect = area.getBoundingClientRect();
     const x = e.clientX - rect.left;
     x < rect.width / 3 ? this.prevStory() : this.nextStory();
@@ -365,7 +362,7 @@ export class StoriesComponent implements OnInit, OnDestroy {
   private startTimer(): void {
     this.stopTimer();
     this.progress.set(0);
-    if (this.isVideo(this.activeStory())) return; // video drives its own progress
+    if (this.isVideo(this.activeStory())) return;
 
     let last = performance.now();
     const tick = (now: number) => {
@@ -393,7 +390,6 @@ export class StoriesComponent implements OnInit, OnDestroy {
 
   @HostListener('document:keydown', ['$event'])
   onKey(e: KeyboardEvent): void {
-    // Delete dialog has priority over everything underneath it
     if (this.pendingDelete()) {
       if (e.key === 'Escape') this.cancelDelete();
       return;
@@ -418,7 +414,6 @@ export class StoriesComponent implements OnInit, OnDestroy {
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: () => {
-          // NOTE: requires `feed` to be a WritableSignal (as in your original code).
           this.feed.update((groups) =>
             groups.map((g) =>
               g.author.id === story.authorId
@@ -453,6 +448,11 @@ export class StoriesComponent implements OnInit, OnDestroy {
 
   isVideoFile(file: File | null | undefined): boolean {
     return !!file?.type.startsWith('video/');
+  }
+
+  displayName(author: { id: string; displayName?: string | null; handle?: string | null } | null | undefined): string {
+    if (!author) return 'Unknown';
+    return author.displayName?.trim() || author.handle?.trim() || author.id;
   }
 
   initials(id: string): string {

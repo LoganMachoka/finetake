@@ -25,6 +25,18 @@ function normalizeResourceType(
   return "image";
 }
 
+const STORY_AUTHOR_SELECT = {
+  id: true,
+  handle: true,
+  displayName: true,
+  avatarAsset: {
+    select: {
+      id: true,
+      storageKey: true,
+    },
+  },
+} satisfies Prisma.UserSelect;
+
 @Injectable()
 export class StoriesService {
   private readonly logger = new Logger(StoriesService.name);
@@ -96,9 +108,7 @@ export class StoriesService {
         },
         include: {
           author: {
-            select: {
-              id: true,
-            },
+            select: STORY_AUTHOR_SELECT,
           },
           asset: true,
           _count: {
@@ -168,9 +178,7 @@ export class StoriesService {
       },
       include: {
         author: {
-          select: {
-            id: true,
-          },
+          select: STORY_AUTHOR_SELECT,
         },
         asset: true,
         _count: {
@@ -200,7 +208,7 @@ export class StoriesService {
     const grouped = new Map<
       string,
       {
-        author: { id: string };
+        author: ReturnType<StoriesService["serializeAuthor"]>;
         stories: ReturnType<StoriesService["serializeStory"]>[];
         latestStoryAt: Date;
       }
@@ -220,7 +228,7 @@ export class StoriesService {
         }
       } else {
         grouped.set(authorId, {
-          author: story.author,
+          author: this.serializeAuthor(story.author),
           stories: [serialized],
           latestStoryAt: story.createdAt,
         });
@@ -247,9 +255,7 @@ export class StoriesService {
         },
         include: {
           author: {
-            select: {
-              id: true,
-            },
+            select: STORY_AUTHOR_SELECT,
           },
           asset: true,
           _count: {
@@ -279,9 +285,7 @@ export class StoriesService {
       },
       include: {
         author: {
-          select: {
-            id: true,
-          },
+          select: STORY_AUTHOR_SELECT,
         },
         asset: true,
         _count: {
@@ -550,6 +554,19 @@ export class StoriesService {
     };
   }
 
+  private serializeAuthor(author: any) {
+    if (!author) return null;
+
+    return {
+      id: author.id,
+      handle: author.handle ?? null,
+      displayName: author.displayName ?? null,
+      avatarUrl: author.avatarAsset?.storageKey
+        ? this.cloudinary.getPublicImageUrl(author.avatarAsset.storageKey)
+        : null,
+    };
+  }
+
   private serializeStory(story: any, viewerId?: string) {
     const asset = story.asset;
 
@@ -560,7 +577,7 @@ export class StoriesService {
     return {
       id: story.id,
       authorId: story.authorId,
-      author: story.author,
+      author: this.serializeAuthor(story.author),
       caption: story.caption,
       createdAt: story.createdAt,
       expiresAt: story.expiresAt,
