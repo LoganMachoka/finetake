@@ -1,48 +1,77 @@
-// studio.component.ts
-import { Component, OnInit, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
 import { GalleryRow } from '../../core/models/models';
+import { Api } from '../../core/services/api.service';
 import { Toast } from '../../core/services/toast.service';
 import { EmptyComponent } from '../../shared/ui';
-import { Api } from '../../core/services/api.service';
+
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const UPLOAD_BATCH_SIZE = 5; 
 
 @Component({
   selector: 'ft-studio',
   standalone: true,
   imports: [FormsModule, RouterLink, EmptyComponent],
   templateUrl: './studio.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StudioPage implements OnInit {
-  private api = inject(Api);
-  private toast = inject(Toast);
-  galleries = signal<GalleryRow[]>([]);
-  busy = signal(false);
-  progress = signal<Record<string, string>>({});
-  title = '';
-  location = '';
-  price = 150;
+  private readonly api = inject(Api);
+  private readonly toast = inject(Toast);
+  private readonly destroyRef = inject(DestroyRef);
+
+  readonly galleries = signal<GalleryRow[]>([]);
+  readonly busy = signal(false);
+  readonly progress = signal<Record<string, string>>({});
+
+  // Form state as signals so OnPush + computed validity stay in sync.
+  readonly title = signal('');
+  readonly location = signal('');
+  readonly price = signal<number | null>(150);
+
+  readonly canCreate = computed(
+    () => !this.busy() && this.title().trim().length >= 2 && !!this.price(),
+  );
+
+  readonly allowedTypes = ALLOWED_TYPES.join(',');
 
   ngOnInit() {
     this.refresh();
   }
 
   refresh() {
-    this.api.myGalleries().subscribe((p) => this.galleries.set(p.items));
+    this.api
+      .myGalleries()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((p) => this.galleries.set(p.items));
   }
 
   create() {
+    if (!this.canCreate()) return;
     this.busy.set(true);
     this.api
       .createGallery({
-        title: this.title.trim(),
-        location: this.location.trim() || undefined,
-        priceKes: Number(this.price),
+        title: this.title().trim(),
+        location: this.location().trim() || undefined,
+        priceKes: Number(this.price()),
       })
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
-          this.title = '';
-          this.location = '';
+          this.title.set('');
+          this.location.set('');
           this.busy.set(false);
           this.toast.show('Gallery created');
           this.refresh();
@@ -57,45 +86,44 @@ export class StudioPage implements OnInit {
   async upload(g: GalleryRow, e: Event) {
     const input = e.target as HTMLInputElement;
     const files = Array.from(input.files ?? []).filter(
-      (f) =>
-        ['image/jpeg', 'image/png', 'image/webp'].includes(f.type) &&
-        f.size <= 25 * 1024 * 1024,
+      (f) => ALLOWED_TYPES.includes(f.type) && f.size <= MAX_FILE_BYTES,
     );
     input.value = '';
     if (!files.length) {
       this.toast.show('Choose JPEG, PNG or WebP photos under 25 MB.', 'err');
       return;
     }
+
     let done = 0;
-    for (let i = 0; i < files.length; i += 5) {
-      // small batches stay under server limits and show progress
+    for (let i = 0; i < files.length; i += UPLOAD_BATCH_SIZE) {
       const fd = new FormData();
-      files.slice(i, i + 5).forEach((f) => fd.append('photos', f));
-      this.progress.update((p) => ({ ...p, [g.id]: `Uploading ${done}/${files.length}` }));
+      files.slice(i, i + UPLOAD_BATCH_SIZE).forEach((f) => fd.append('photos', f));
+      this.setProgress(g.id, `Uploading ${done}/${files.length}`);
       try {
-        await new Promise<void>((res, rej) =>
-          this.api.uploadPhotos(g.id, fd).subscribe({
-            next: (r) => {
-              done += r.uploaded;
-              res();
-            },
-            error: rej,
-          }),
-        );
+        const r = await firstValueFrom(this.api.uploadPhotos(g.id, fd));
+        done += r.uploaded;
       } catch (err) {
         this.toast.error(err, 'An upload failed. Already uploaded photos are kept.');
         break;
       }
     }
-    this.progress.update((p) => ({ ...p, [g.id]: '' }));
+
+    this.setProgress(g.id, '');
     this.toast.show(`${done} photo${done === 1 ? '' : 's'} uploaded`);
     this.refresh();
   }
 
   toggle(g: GalleryRow) {
-    this.api.setPublished(g.id, !g.isPublished).subscribe({
-      next: () => this.refresh(),
-      error: (e) => this.toast.error(e),
-    });
+    this.api
+      .setPublished(g.id, !g.isPublished)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.refresh(),
+        error: (e) => this.toast.error(e),
+      });
+  }
+
+  private setProgress(id: string, text: string) {
+    this.progress.update((p) => ({ ...p, [id]: text }));
   }
 }

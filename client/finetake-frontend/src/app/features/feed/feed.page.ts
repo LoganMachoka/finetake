@@ -4,9 +4,14 @@ import { Router, RouterLink } from '@angular/router';
 
 import { Creator, Post } from '../../core/models/models';
 import { Toast } from '../../core/services/toast.service';
-import { AvatarComponent, EmptyComponent, InViewDirective, VerifiedComponent } from '../../shared/ui';
+import {
+  AvatarComponent,
+  EmptyComponent,
+  InViewDirective,
+  VerifiedComponent,
+} from '../../shared/ui';
 import { PostCardComponent } from './post-card.component';
-import { StoriesComponent } from '../stories/stories.component'; // adjust path if needed
+import { StoriesComponent } from '../stories/stories.component';
 import { Api } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 
@@ -29,8 +34,8 @@ const SECTIONS = [
     VerifiedComponent,
     EmptyComponent,
     InViewDirective,
-    StoriesComponent
-],
+    StoriesComponent,
+  ],
   templateUrl: './feed.component.html',
 })
 export class FeedPage implements OnInit {
@@ -50,7 +55,6 @@ export class FeedPage implements OnInit {
 
   ngOnInit() {
     this.reset();
-    // Load trending creators for the right rail
     this.api
       .creators(undefined, undefined, null)
       .subscribe({
@@ -61,6 +65,7 @@ export class FeedPage implements OnInit {
 
   select(id: string) {
     if (id === 'FOLLOWING' && !this.auth.isAuthed()) {
+      this.toast.show('Sign in to see posts from creators you follow.', 'ok');
       this.router.navigate(['/login'], { queryParams: { returnUrl: '/' } });
       return;
     }
@@ -99,17 +104,18 @@ export class FeedPage implements OnInit {
 
   follow(c: Creator) {
     if (!this.auth.isAuthed()) {
-      this.router.navigate(['/login']);
+      this.toast.show('Sign in to follow creators.', 'ok');
+      this.router.navigate(['/login'], {
+        queryParams: { returnUrl: this.router.url },
+      });
       return;
     }
     const on = !c.isFollowing;
-    // Optimistic update
     c.isFollowing = on;
     c.followerCount += on ? 1 : -1;
 
     this.api.follow(c.handle, on).subscribe({
       error: (e) => {
-        // Revert on error
         c.isFollowing = !on;
         c.followerCount += on ? -1 : 1;
         this.toast.error(e);

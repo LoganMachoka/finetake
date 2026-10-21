@@ -29,35 +29,68 @@
     </div>
   </header>
 
-  <div class="relative bg-ink">
-    <div
-      class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
-      (scroll)="onScroll($event)"
-      tabindex="0"
-      [attr.aria-label]="'Photos by ' + p.author.displayName"
-    >
-      @for (m of p.media; track m.url) {
-        <img
-          [src]="m.url"
-          [attr.width]="m.width"
-          [attr.height]="m.height"
-          loading="lazy"
-          decoding="async"
-          alt="Photo by {{ p.author.displayName }}"
-          class="max-h-[640px] w-full shrink-0 snap-center object-cover"
-        />
+  <!-- ==================== MEDIA AREA ==================== -->
+  @if (p.media && p.media.length > 0) {
+    <div class="relative bg-ink/5">
+      <!-- SINGLE IMAGE (No scroll, full width) -->
+      @if (p.media.length === 1) {
+        <button
+          type="button"
+          class="block w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          (click)="openPreview(p.media[0].url)"
+          [attr.aria-label]="'View photo in full by ' + p.author.displayName"
+        >
+          <img
+            [src]="p.media[0].url"
+            [attr.width]="p.media[0].width"
+            [attr.height]="p.media[0].height"
+            loading="lazy"
+            decoding="async"
+            alt="Photo by {{ p.author.displayName }}"
+            class="max-h-[640px] w-full object-cover transition hover:opacity-95"
+          />
+        </button>
+      }
+
+      <!-- MULTIPLE IMAGES (Carousel) -->
+      @if (p.media.length > 1) {
+        <div
+          class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+          (scroll)="onScroll($event)"
+          tabindex="0"
+          [attr.aria-label]="'Photos by ' + p.author.displayName"
+        >
+          @for (m of p.media; track m.url) {
+            <button
+              type="button"
+              class="relative w-full shrink-0 snap-center focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              (click)="openPreview(m.url)"
+              [attr.aria-label]="'View photo in full by ' + p.author.displayName"
+            >
+              <img
+                [src]="m.url"
+                [attr.width]="m.width"
+                [attr.height]="m.height"
+                loading="lazy"
+                decoding="async"
+                alt="Photo by {{ p.author.displayName }}"
+                class="max-h-[640px] w-full object-cover transition hover:opacity-95"
+              />
+            </button>
+          }
+        </div>
+
+        <!-- Pagination Indicator -->
+        <span
+          class="absolute right-3 top-3 rounded-full bg-ink/70 px-2.5 py-1 text-[0.7rem] font-medium text-white"
+        >
+          {{ idx() + 1 }}/{{ p.media.length }}
+        </span>
       }
     </div>
+  }
 
-    @if (p.media.length > 1) {
-      <span
-        class="absolute right-3 top-3 rounded-full bg-ink/70 px-2.5 py-1 text-[0.7rem] font-medium text-white"
-      >
-        {{ idx() + 1 }}/{{ p.media.length }}
-      </span>
-    }
-  </div>
-
+  <!-- ==================== ACTIONS & CAPTION ==================== -->
   <div class="space-y-3 p-4">
     <div class="flex items-center gap-1">
       <button
@@ -94,6 +127,7 @@
       </button>
     </div>
 
+    <!-- Caption -->
     <p class="whitespace-pre-line break-words text-xs">
       <a
         [routerLink]="['/creator', p.author.handle]"
@@ -101,9 +135,20 @@
       >
         {{ p.author.handle }}
       </a>
-      {{ p.caption }}
+      {{ shownCaption() }}
+      @if (isLong()) {
+        <button
+          type="button"
+          class="ml-1 font-semibold text-gold-dark hover:underline focus:outline-none focus-visible:underline"
+          [attr.aria-expanded]="expanded()"
+          (click)="toggleExpand()"
+        >
+          {{ expanded() ? 'Show less' : 'Read more' }}
+        </button>
+      }
     </p>
 
+    <!-- CTA Buttons -->
     @switch (p.cta) {
       @case ('VIEW_GALLERY') {
         @if (p.gallery) {
@@ -138,10 +183,19 @@
   </div>
 </article>
 
+<!-- ==================== OVERLAYS ==================== -->
 @if (comments()) {
   <ft-comments
     [postId]="p.id"
     (closed)="comments.set(false)"
     (countChanged)="onCommentCountChanged($event)"
+  />
+}
+
+@if (previewSrc()) {
+  <ft-image-preview
+    [src]="previewSrc()!"
+    [alt]="'Photo by ' + p.author.displayName"
+    (close)="closePreview()"
   />
 }

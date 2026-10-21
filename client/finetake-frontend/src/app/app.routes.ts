@@ -23,6 +23,14 @@ export const routes: Routes = [
             (m) => m.StoriesComponent
           ),
       },
+      {
+        path: 'notifications',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/notifications/notification-list.component').then(
+            (m) => m.NotificationListComponent,
+          ),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

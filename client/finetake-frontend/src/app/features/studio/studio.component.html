@@ -1,99 +1,151 @@
-<!-- studio.component.html -->
-<div class="mx-auto grid max-w-5xl gap-6 text-sm lg:grid-cols-[360px_1fr]">
-    <form class="card h-fit space-y-3 p-5" (submit)="$event.preventDefault(); create()">
-      <h1 class="text-lg font-bold">New gallery</h1>
-  
-      <label class="block text-xs font-medium">
-        Title
-        <input
-          class="field mt-1 text-xs"
-          name="t"
-          [(ngModel)]="title"
-          required
-          minlength="2"
-          maxlength="120"
-          placeholder="Graduation day, Chuka University"
-        />
-      </label>
-  
-      <label class="block text-xs font-medium">
-        Location
-        <input
-          class="field mt-1 text-xs"
-          name="l"
-          [(ngModel)]="location"
-          maxlength="120"
-        />
-      </label>
-  
-      <label class="block text-xs font-medium">
-        Price per photo (KES)
-        <input
-          class="field mt-1 text-xs"
-          type="number"
-          name="p"
-          [(ngModel)]="price"
-          min="10"
-          max="100000"
-          required
-        />
-      </label>
-  
-      <button
-        class="btn-gold w-full text-xs"
-        [disabled]="busy() || title.trim().length < 2 || !price"
-      >
+<div class="mx-auto grid max-w-5xl gap-5 text-xs lg:grid-cols-[320px_1fr] lg:items-start">
+  <!-- Create gallery -->
+  <form
+    class="card animate-rise motion-reduce:animate-none space-y-3 p-4 lg:sticky lg:top-6"
+    (ngSubmit)="create()"
+    autocomplete="off"
+    [attr.aria-busy]="busy()"
+  >
+    <h1 class="text-sm font-semibold tracking-tight">New gallery</h1>
+
+    <label class="block text-[11px] font-medium">
+      Title
+      <input
+        class="field mt-1 text-xs transition-[border-color,box-shadow] duration-150"
+        name="title"
+        [ngModel]="title()"
+        (ngModelChange)="title.set($event)"
+        required
+        minlength="2"
+        maxlength="120"
+        placeholder="Graduation day, Chuka University"
+      />
+    </label>
+
+    <label class="block text-[11px] font-medium">
+      Location
+      <input
+        class="field mt-1 text-xs transition-[border-color,box-shadow] duration-150"
+        name="location"
+        [ngModel]="location()"
+        (ngModelChange)="location.set($event)"
+        maxlength="120"
+      />
+    </label>
+
+    <label class="block text-[11px] font-medium">
+      Price per photo (KES)
+      <input
+        class="field mt-1 text-xs transition-[border-color,box-shadow] duration-150"
+        type="number"
+        inputmode="numeric"
+        name="price"
+        [ngModel]="price()"
+        (ngModelChange)="price.set($event)"
+        min="10"
+        max="100000"
+        required
+      />
+    </label>
+
+    <button
+      type="submit"
+      class="btn-gold inline-flex w-full items-center justify-center gap-2 px-3 py-2 text-[11px] leading-4 transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+      [disabled]="!canCreate()"
+    >
+      @if (busy()) {
+        <span
+          class="size-3 animate-spin rounded-full border-[1.5px] border-current border-r-transparent"
+          aria-hidden="true"
+        ></span>
+        Creating…
+      } @else {
         Create gallery
-      </button>
-    </form>
-  
-    <section class="space-y-3">
-      <h2 class="text-lg font-bold">Your galleries</h2>
-  
-      @for (g of galleries(); track g.id) {
-        <article class="card flex flex-wrap items-center gap-3 p-4">
-          <div class="min-w-0 flex-1">
-            <a
-              [routerLink]="['/gallery', g.id]"
-              class="font-display text-base font-bold hover:underline"
+      }
+    </button>
+  </form>
+
+  <!-- Gallery list -->
+  <section class="space-y-2.5">
+    <h2
+      class="animate-rise text-sm font-semibold tracking-tight [animation-delay:70ms] motion-reduce:animate-none"
+    >
+      Your galleries
+    </h2>
+
+    @for (g of galleries(); track g.id; let i = $index) {
+      <article
+        animate.enter="animate-rise motion-reduce:animate-none"
+        animate.leave="animate-leave motion-reduce:animate-none"
+        [style.animation-delay.ms]="120 + (i < 6 ? i : 6) * 45"
+        class="card flex flex-wrap items-center gap-x-3 gap-y-2 p-3 transition-[box-shadow,transform] duration-200 hover:-translate-y-px hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+      >
+        <div class="min-w-0 flex-1 space-y-1">
+          <a
+            [routerLink]="['/gallery', g.id]"
+            class="font-display block truncate text-sm font-semibold underline-offset-2 transition-colors duration-150 hover:underline"
+          >
+            {{ g.title }}
+          </a>
+
+          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
+            <span>{{ g._count.photos }} {{ g._count.photos === 1 ? 'photo' : 'photos' }}</span>
+            <span>KES {{ g.priceKes }} each</span>
+            <span
+              class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-4 transition-colors duration-300"
+              [class]="g.isPublished ? 'bg-emerald-500/10 text-emerald-700' : 'bg-black/5 text-neutral-500'"
             >
-              {{ g.title }}
-            </a>
-            <p class="text-xs text-mist">
-              {{ g._count.photos }} photos, KES {{ g.priceKes }} each,
+              <span class="size-1.5 rounded-full bg-current opacity-70" aria-hidden="true"></span>
               {{ g.isPublished ? 'Published' : 'Draft' }}
-            </p>
-            @if (progress()[g.id]) {
-              <p class="text-[0.7rem] text-gold-dark">{{ progress()[g.id] }}</p>
-            }
+            </span>
           </div>
-  
-          <label class="btn-ghost cursor-pointer text-xs">
+
+          @if (progress()[g.id]; as p) {
+            <p
+              animate.enter="animate-fade-in"
+              animate.leave="animate-fade-out"
+              class="flex items-center gap-1.5 text-[11px] text-gold-dark"
+              role="status"
+              aria-live="polite"
+            >
+              <span class="size-1.5 animate-pulse rounded-full bg-current" aria-hidden="true"></span>
+              {{ p }}
+            </p>
+          }
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label
+            class="btn-ghost cursor-pointer px-3 py-1.5 text-[11px] leading-4 whitespace-nowrap transition duration-150 active:scale-[0.97] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
+          >
             Upload photos
             <input
               type="file"
               class="sr-only"
               multiple
-              accept="image/jpeg,image/png,image/webp"
+              [accept]="allowedTypes"
               (change)="upload(g, $event)"
             />
           </label>
-  
+
           <button
-            class="btn-dark text-xs"
+            type="button"
+            class="px-3 py-1.5 text-[11px] leading-4 whitespace-nowrap transition duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+            [class]="g.isPublished ? 'btn-ghost' : 'btn-dark'"
             (click)="toggle(g)"
             [disabled]="!g.isPublished && !g._count.photos"
           >
             {{ g.isPublished ? 'Unpublish' : 'Publish' }}
           </button>
-        </article>
-      } @empty {
-        <div class="card">
-          <ft-empty
-            title="No galleries yet"
-            hint="Create a gallery, upload event photos, then publish it so clients can unlock them."
-          />
         </div>
-      }
-    </section>
-  </div>
+      </article>
+    } @empty {
+      <div class="card animate-rise [animation-delay:70ms] motion-reduce:animate-none">
+        <ft-empty
+          title="No galleries yet"
+          hint="Create a gallery, upload event photos, then publish it so clients can unlock them."
+        />
+      </div>
+    }
+  </section>
+</div>

@@ -1,4 +1,3 @@
-
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
@@ -21,21 +20,22 @@ export interface RegisterInput {
 export class AuthService {
   private readonly http = inject(HttpClient);
 
-  private token: string | null = null;
+  private readonly token = signal<string | null>(null);
+  readonly user = signal<SessionUser | null>(null);
+
   private inflight: Promise<boolean> | null = null;
 
-  readonly user = signal<SessionUser | null>(null);
-  readonly isAuthed = computed(() => !!this.token && !!this.user());
+  readonly isAuthed = computed(() => !!this.token() && !!this.user());
   readonly isCreator = computed(() =>
-    ['PHOTOGRAPHER', 'STUDIO'].includes(this.user()?.role ?? '')
+    ['PHOTOGRAPHER', 'STUDIO'].includes(this.user()?.role ?? ''),
   );
 
   get accessToken(): string | null {
-    return this.token;
+    return this.token();
   }
 
   private apply(response: AuthResponse): void {
-    this.token = response.accessToken;
+    this.token.set(response.accessToken);
     this.user.set(response.user);
   }
 
@@ -44,8 +44,8 @@ export class AuthService {
       this.http.post<AuthResponse>(
         '/api/v1/auth/login',
         { email, password },
-        { withCredentials: true }
-      )
+        { withCredentials: true },
+      ),
     );
 
     this.apply(response);
@@ -56,8 +56,8 @@ export class AuthService {
       this.http.post<AuthResponse>(
         '/api/v1/auth/register',
         input,
-        { withCredentials: true }
-      )
+        { withCredentials: true },
+      ),
     );
 
     this.apply(response);
@@ -72,8 +72,8 @@ export class AuthService {
       this.http.post<AuthResponse>(
         '/api/v1/auth/refresh',
         {},
-        { withCredentials: true }
-      )
+        { withCredentials: true },
+      ),
     )
       .then((response) => {
         if (!response?.accessToken || !response?.user) {
@@ -98,11 +98,7 @@ export class AuthService {
   async logout(): Promise<void> {
     try {
       await firstValueFrom(
-        this.http.post(
-          '/api/v1/auth/logout',
-          {},
-          { withCredentials: true }
-        )
+        this.http.post('/api/v1/auth/logout', {}, { withCredentials: true }),
       );
     } catch {
       // Clear the local session even if the server request fails.
@@ -112,7 +108,7 @@ export class AuthService {
   }
 
   clear(): void {
-    this.token = null;
+    this.token.set(null);
     this.user.set(null);
   }
 }

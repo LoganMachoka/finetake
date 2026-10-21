@@ -1,4 +1,3 @@
-
 import {
   HttpErrorResponse,
   HttpInterceptorFn,
@@ -36,26 +35,29 @@ function withToken(
 }
 
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  // Supports relative and absolute API URLs.
   if (!request.url.includes('/api/')) {
     return next(request);
   }
 
   const auth = inject(AuthService);
   const router = inject(Router);
-  const authCall = isAuthRequest(request.url);
 
-  const outgoing = authCall
-    ? request.clone({ withCredentials: true })
-    : withToken(request, auth.accessToken);
+  // Auth endpoints must not carry a bearer token and must not be retried.
+  if (isAuthRequest(request.url)) {
+    return next(request.clone({ withCredentials: true }));
+  }
 
-  return next(outgoing).pipe(
+  // If we don't have a token yet, try a one-shot restore BEFORE dispatching,
+  // so protected requests never go out naked and then 401.
+  const dispatch$ = auth.accessToken
+    ? next(withToken(request, auth.accessToken))
+    : from(auth.restore()).pipe(
+        switchMap(() => next(withToken(request, auth.accessToken))),
+      );
+
+  return dispatch$.pipe(
     catchError((error: HttpErrorResponse) => {
-      if (
-        error.status !== 401 ||
-        authCall ||
-        request.headers.has('X-Auth-Retry')
-      ) {
+      if (error.status !== 401) {
         return throwError(() => error);
       }
 
@@ -67,15 +69,23 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
             void router.navigate(['/login'], {
               queryParams: { returnUrl: router.url },
             });
-
             return throwError(() => error);
           }
 
-          const retryRequest = withToken(request, token).clone({
+          const retry = withToken(request, token).clone({
             setHeaders: { 'X-Auth-Retry': 'true' },
           });
 
-          return next(retryRequest);
+          return next(retry).pipe(
+            catchError((retryError: HttpErrorResponse) => {
+              if (retryError.status === 401) {
+                void router.navigate(['/login'], {
+                  queryParams: { returnUrl: router.url },
+                });
+              }
+              return throwError(() => retryError);
+            }),
+          );
         }),
       );
     }),

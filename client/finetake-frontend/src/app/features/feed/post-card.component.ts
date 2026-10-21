@@ -1,5 +1,12 @@
 // post-card.component.ts
-import { Component, inject, input, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 
 import { Post } from '../../core/models/models';
@@ -13,6 +20,9 @@ import {
 import { CommentsComponent } from './comments.component';
 import { Api } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ImagePreviewComponent } from '../../shared/image-preview/image-preview.component';
+
+const CAPTION_LIMIT = 80;
 
 @Component({
   selector: 'ft-post-card',
@@ -24,7 +34,13 @@ import { AuthService } from '../../core/services/auth.service';
     VerifiedComponent,
     TimeAgoPipe,
     CommentsComponent,
+    ImagePreviewComponent,
   ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  // 👇 THIS IS THE FIX: Forces the component to be a block element in the DOM
+  host: {
+    class: 'block w-full',
+  },
   templateUrl: './post-card.component.html',
 })
 export class PostCardComponent {
@@ -32,6 +48,29 @@ export class PostCardComponent {
 
   idx = signal(0);
   comments = signal(false);
+
+  // ---- Read more / less ----
+  expanded = signal(false);
+  readonly isLong = computed(
+    () => (this.post().caption ?? '').length > CAPTION_LIMIT,
+  );
+  readonly shownCaption = computed(() => {
+    const c = this.post().caption ?? '';
+    if (!this.isLong() || this.expanded()) return c;
+    return c.slice(0, CAPTION_LIMIT).trimEnd() + '…';
+  });
+  toggleExpand() {
+    this.expanded.update((v) => !v);
+  }
+
+  // ---- Image preview (lightbox) ----
+  previewSrc = signal<string | null>(null);
+  openPreview(url: string) {
+    this.previewSrc.set(url);
+  }
+  closePreview() {
+    this.previewSrc.set(null);
+  }
 
   private api = inject(Api);
   private auth = inject(AuthService);

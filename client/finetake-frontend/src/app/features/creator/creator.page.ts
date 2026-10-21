@@ -1,7 +1,7 @@
-// creator.component.ts
-import { Component, DestroyRef, effect, inject, input, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
+import { EMPTY, Subject, catchError, exhaustMap, finalize, startWith, switchMap, tap } from 'rxjs';
 
 import { Creator, GalleryRow, Post } from '../../core/models/models';
 import { Toast } from '../../core/services/toast.service';
@@ -44,30 +44,83 @@ export class CreatorPage {
   readonly followLoading = signal(false);
   readonly galleries = signal<GalleryRow[]>([]);
 
-  /** Guard against concurrent pagination triggers. */
-  private loadingMore = false;
+  /** Emits when the viewport sentinel asks for the next page. */
+  private readonly nextPage$ = new Subject<void>();
 
   constructor() {
-    effect(() => {
-      const handle = this.handle();
-      this.resetState();
-      this.loadProfile(handle);
-      this.loadGalleries(handle);
-      this.loadPosts(handle, true);
-    });
+    const handle$ = toObservable(this.handle);
+
+    // Each pipeline restarts on handle change; switchMap cancels the previous
+    // handle's in-flight requests, so stale responses can never be applied.
+
+    // Profile
+    handle$
+      .pipe(
+        tap(() => {
+          this.c.set(null);
+          this.notFound.set(false);
+          this.tab.set('posts');
+          this.followLoading.set(false);
+        }),
+        switchMap((handle) =>
+          this.api.creator(handle).pipe(
+            catchError(() => {
+              this.notFound.set(true);
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((creator) => this.c.set(creator));
+
+    // Galleries
+    handle$
+      .pipe(
+        tap(() => this.galleries.set([])),
+        switchMap((handle) => this.api.creatorGalleries(handle).pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(),
+      )
+      .subscribe((page) => this.galleries.set(page.items));
+
+    // Posts (first page + pagination)
+    handle$
+      .pipe(
+        tap(() => {
+          this.posts.set([]);
+          this.cursor.set(null);
+          this.loading.set(false);
+        }),
+        switchMap((handle) =>
+          this.nextPage$.pipe(
+            startWith(undefined), // triggers the first page
+            exhaustMap(() => {
+              this.loading.set(true);
+              return this.api.feed('FOR_YOU', this.cursor(), handle).pipe(
+                finalize(() => this.loading.set(false)),
+                catchError(() => EMPTY),
+              );
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((page) => {
+        this.posts.update((list) => [...list, ...page.items]);
+        this.cursor.set(page.nextCursor);
+      });
   }
 
   isMe(): boolean {
-    return this.auth.user()?.handle === this.c()?.handle;
+    const me = this.auth.user()?.handle;
+    return !!me && me === this.c()?.handle;
   }
 
   loadMore(): void {
-    const handle = this.handle();
-    if (!handle || this.loadingMore || !this.cursor()) return;
-    this.loadPosts(handle, false);
+    if (this.cursor() && !this.loading()) this.nextPage$.next();
   }
 
-  follow(c: Creator): void {
+  follow(creator: Creator): void {
     if (!this.auth.isAuthed()) {
       this.router.navigate(['/login'], {
         queryParams: { returnUrl: this.router.url },
@@ -76,82 +129,27 @@ export class CreatorPage {
     }
     if (this.followLoading()) return;
 
-    const next = !c.isFollowing;
-    const previous = c;
+    const next = !creator.isFollowing;
 
     // Optimistic update
     this.c.set({
-      ...c,
+      ...creator,
       isFollowing: next,
-      followerCount: c.followerCount + (next ? 1 : -1),
+      followerCount: creator.followerCount + (next ? 1 : -1),
     });
     this.followLoading.set(true);
 
     this.api
-      .follow(c.handle, next)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .follow(creator.handle, next)
+      .pipe(
+        finalize(() => this.followLoading.set(false)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
-        next: () => this.followLoading.set(false),
         error: (e) => {
-          this.c.set(previous);
-          this.followLoading.set(false);
+          // Roll back only if the user is still viewing the same profile
+          if (this.c()?.handle === creator.handle) this.c.set(creator);
           this.toast.error(e);
-        },
-      });
-  }
-
-  private resetState(): void {
-    this.c.set(null);
-    this.notFound.set(false);
-    this.posts.set([]);
-    this.cursor.set(null);
-    this.tab.set('posts');
-    this.galleries.set([]);
-    this.loading.set(false);
-    this.followLoading.set(false);
-    this.loadingMore = false;
-  }
-
-  private loadProfile(handle: string): void {
-    this.api
-      .creator(handle)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (c) => this.c.set(c),
-        error: () => this.notFound.set(true),
-      });
-  }
-
-  private loadGalleries(handle: string): void {
-    this.api
-      .creatorGalleries(handle)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (g) => this.galleries.set(g.items),
-        error: () => this.galleries.set([]),
-      });
-  }
-
-  private loadPosts(handle: string, first: boolean): void {
-    if (this.loadingMore) return;
-    this.loadingMore = true;
-    this.loading.set(true);
-
-    const cursor = first ? null : this.cursor();
-
-    this.api
-      .feed('FOR_YOU', cursor, handle)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (page) => {
-          this.posts.update((list) => [...list, ...page.items]);
-          this.cursor.set(page.nextCursor);
-          this.loading.set(false);
-          this.loadingMore = false;
-        },
-        error: () => {
-          this.loading.set(false);
-          this.loadingMore = false;
         },
       });
   }

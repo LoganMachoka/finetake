@@ -99,6 +99,8 @@ model User {
   updatedAt     DateTime   @updatedAt
   deletedAt     DateTime? // NEW: soft delete. Never hard-delete users who own paid content
 
+  notifications Notification[] @relation("UserNotifications")
+
   refreshTokens RefreshToken[]
   posts         Post[]
   comments      Comment[]
@@ -372,4 +374,22 @@ model StoryView {
 
   @@unique([storyId, viewerId])
   @@index([viewerId, viewedAt(sort: Desc)])
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  type      String
+  entityId  String?
+  actorIds  String[]
+  count     Int      @default(1)
+  seen      Boolean  @default(false)
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, seen])
+  @@index([userId, type, entityId])
+  @@index([userId, createdAt(sort: Desc)])
 }

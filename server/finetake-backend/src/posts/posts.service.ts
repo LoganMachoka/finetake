@@ -19,6 +19,9 @@ import {
   FinetakeUploadResult,
   FinetakeUploadType,
 } from "src/shared/cloudinary/cloudinary.service";
+import { NotificationEventsService } from "../notifications/events/notification-event.service";
+import { NotificationEvent } from "../notifications/events/notification-event.interface";
+import { NotificationEventType } from "../notifications/events/notification-event.type";
 
 // -----------------------------------------------------------------------------
 // Prisma selects / types
@@ -82,7 +85,8 @@ export class PostsService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly cloudinary: FinetakeCloudinaryService
+    private readonly cloudinary: FinetakeCloudinaryService,
+    private readonly notifications: NotificationEventsService
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -96,7 +100,7 @@ export class PostsService {
       cursor?: string;
       limit?: number | string;
       q?: string;
-      authorId?: string;
+      author?: string; // creator handle (matches FeedQueryDto.author)
     }
   ) {
     const limit = this.clampLimit(query.limit);
@@ -108,7 +112,14 @@ export class PostsService {
     };
     const and: Prisma.PostWhereInput[] = [];
 
-    if (query.authorId) where.authorId = query.authorId;
+    // Author filter by handle. Kept in `and` (not `where.author`) because the
+    // section switch below reassigns `where.author`, which would drop it.
+    const authorHandle = query.author?.trim();
+    if (authorHandle) {
+      and.push({
+        author: { handle: { equals: authorHandle, mode: "insensitive" } },
+      });
+    }
 
     const search = query.q?.trim();
     if (search) {
@@ -404,9 +415,9 @@ export class PostsService {
   // ---------------------------------------------------------------------------
 
   async like(postId: string, userId: string) {
-    await this.ensurePostExists(postId);
+    const post = await this.ensurePostExists(postId);
 
-    await this.prisma.$transaction(async (tx) => {
+    const created = await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.like.createMany({
         data: [{ userId, postId }],
         skipDuplicates: true,
@@ -418,7 +429,20 @@ export class PostsService {
           data: { likeCount: { increment: 1 } },
         });
       }
+      return count > 0;
     });
+
+    // Emit after commit, and only for a genuinely new like (repeat requests
+    // are idempotent and must not re-notify).
+    if (created) {
+      this.notify({
+        type: NotificationEventType.POST_LIKED,
+        actorId: userId,
+        recipientId: post.authorId,
+        entityId: postId,
+        createdAt: new Date(),
+      });
+    }
 
     return { success: true, liked: true };
   }
@@ -556,7 +580,7 @@ export class PostsService {
       throw new BadRequestException("Comment cannot exceed 1000 characters.");
     }
 
-    await this.ensurePostExists(postId);
+    const post = await this.ensurePostExists(postId);
 
     const created = await this.prisma.$transaction(async (tx) => {
       const comment = await tx.comment.create({
@@ -572,7 +596,88 @@ export class PostsService {
       return comment;
     });
 
+    this.notify({
+      type: NotificationEventType.POST_COMMENTED,
+      actorId: userId,
+      recipientId: post.authorId,
+      entityId: postId,
+      metadata: {
+        commentId: created.id,
+        preview: body.length > 80 ? `${body.slice(0, 80)}…` : body,
+      },
+      createdAt: new Date(),
+    });
+
     return this.serializeComment(created);
+  }
+
+  async editComment(
+    postId: string,
+    commentId: string,
+    userId: string,
+    dto: UpdateCommentDto
+  ) {
+    const body = dto.body?.trim();
+
+    if (!body) {
+      throw new BadRequestException("Comment cannot be empty.");
+    }
+
+    if (body.length > 1000) {
+      throw new BadRequestException("Comment cannot exceed 1000 characters.");
+    }
+
+    const comment = await this.prisma.comment.findFirst({
+      where: {
+        id: commentId,
+        postId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+        authorId: true,
+      },
+    });
+
+    if (!comment) {
+      throw new NotFoundException("Comment not found.");
+    }
+
+    await this.assertOwnerOrAdmin(comment.authorId, userId, "comment");
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const result = await tx.comment.updateMany({
+        where: {
+          id: commentId,
+          postId,
+          deletedAt: null,
+        },
+        data: { body },
+      });
+
+      if (result.count === 0) {
+        throw new NotFoundException("Comment not found.");
+      }
+
+      return tx.comment.findFirst({
+        where: {
+          id: commentId,
+          postId,
+          deletedAt: null,
+        },
+        include: {
+          author: {
+            select: AUTHOR_SELECT,
+          },
+        },
+      });
+    });
+
+    if (!updated) {
+      throw new NotFoundException("Comment not found.");
+    }
+
+    return this.serializeComment(updated);
   }
 
   async removeComment(postId: string, commentId: string, userId: string) {
@@ -691,10 +796,29 @@ export class PostsService {
   private async ensurePostExists(postId: string) {
     const post = await this.prisma.post.findFirst({
       where: { id: postId, deletedAt: null, author: ACTIVE_AUTHOR },
-      select: { id: true },
+      select: { id: true, authorId: true },
     });
     if (!post) throw new NotFoundException("Post not found.");
     return post;
+  }
+
+  /**
+   * Fire-and-forget. A notification failure must never fail the user's action,
+   * so it is swallowed and logged. Self-actions are skipped here too (the
+   * decision service also guards this) to avoid pointless events.
+   */
+  private notify(event: NotificationEvent): void {
+    if (event.actorId === event.recipientId) return;
+
+    try {
+      this.notifications.emit(event);
+    } catch (error) {
+      this.logger.warn(
+        `Failed to emit ${event.type}: ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      );
+    }
   }
 
   private getPostType(role: Role): PostType {
@@ -861,74 +985,5 @@ export class PostsService {
         }`
       );
     }
-  }
-
-  async editComment(
-    postId: string,
-    commentId: string,
-    userId: string,
-    dto: UpdateCommentDto
-  ) {
-    const body = dto.body?.trim();
-
-    if (!body) {
-      throw new BadRequestException("Comment cannot be empty.");
-    }
-
-    if (body.length > 1000) {
-      throw new BadRequestException("Comment cannot exceed 1000 characters.");
-    }
-
-    const comment = await this.prisma.comment.findFirst({
-      where: {
-        id: commentId,
-        postId,
-        deletedAt: null,
-      },
-      select: {
-        id: true,
-        authorId: true,
-      },
-    });
-
-    if (!comment) {
-      throw new NotFoundException("Comment not found.");
-    }
-
-    await this.assertOwnerOrAdmin(comment.authorId, userId, "comment");
-
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const result = await tx.comment.updateMany({
-        where: {
-          id: commentId,
-          postId,
-          deletedAt: null,
-        },
-        data: { body },
-      });
-
-      if (result.count === 0) {
-        throw new NotFoundException("Comment not found.");
-      }
-
-      return tx.comment.findFirst({
-        where: {
-          id: commentId,
-          postId,
-          deletedAt: null,
-        },
-        include: {
-          author: {
-            select: AUTHOR_SELECT,
-          },
-        },
-      });
-    });
-
-    if (!updated) {
-      throw new NotFoundException("Comment not found.");
-    }
-
-    return this.serializeComment(updated);
   }
 }
