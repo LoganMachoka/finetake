@@ -1,4 +1,4 @@
-import { HttpClient, HttpEventType, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpEventType } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
 import { catchError, filter, map, tap } from 'rxjs/operators';
@@ -10,7 +10,8 @@ import {
   StoryFeedGroup,
   StoryView,
 } from '../models/story.model';
-import { environment } from '../../features/environments/environment';
+import { environment } from '../../../environments/environment';
+
 
 const MAX_CAPTION_LENGTH = 500;
 const MAX_FILE_SIZE = 50 * 1024 * 1024;
@@ -19,7 +20,7 @@ const ALLOWED_MIME_PREFIXES = ['image/', 'video/'];
 @Injectable({ providedIn: 'root' })
 export class StoriesService {
   private readonly http = inject(HttpClient);
-  private readonly baseUrl = `${environment.apiUrl}/stories`;
+  private readonly baseUrl = `${environment.apiBaseUrl.replace(/\/+$/, '')}/stories`;
 
   // Simple in-memory cache for the feed (optional signal state).
   readonly feed = signal<StoryFeedGroup[]>([]);

@@ -4,9 +4,9 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { NotificationPage, UnreadCountResponse } from '../models/notification.model';
+import { environment } from '../../../environments/environment';
 
-
-const BASE = '/api/v1/notifications';
+const BASE = `${environment.apiBaseUrl.replace(/\/+$/, '')}/notifications`;
 
 @Injectable({ providedIn: 'root' })
 export class NotificationService {

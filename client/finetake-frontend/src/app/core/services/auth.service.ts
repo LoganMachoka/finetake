@@ -2,6 +2,9 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { SessionUser } from '../models/models';
+import { environment } from '../../../environments/environment';
+
+const B = environment.apiBaseUrl.replace(/\/+$/, '');
 
 interface AuthResponse {
   accessToken: string;
@@ -42,7 +45,7 @@ export class AuthService {
   async login(email: string, password: string): Promise<void> {
     const response = await firstValueFrom(
       this.http.post<AuthResponse>(
-        '/api/v1/auth/login',
+        `${B}/auth/login`,
         { email, password },
         { withCredentials: true },
       ),
@@ -54,7 +57,7 @@ export class AuthService {
   async register(input: RegisterInput): Promise<void> {
     const response = await firstValueFrom(
       this.http.post<AuthResponse>(
-        '/api/v1/auth/register',
+        `${B}/auth/register`,
         input,
         { withCredentials: true },
       ),
@@ -70,7 +73,7 @@ export class AuthService {
 
     this.inflight = firstValueFrom(
       this.http.post<AuthResponse>(
-        '/api/v1/auth/refresh',
+        `${B}/auth/refresh`,
         {},
         { withCredentials: true },
       ),
@@ -98,7 +101,7 @@ export class AuthService {
   async logout(): Promise<void> {
     try {
       await firstValueFrom(
-        this.http.post('/api/v1/auth/logout', {}, { withCredentials: true }),
+        this.http.post(`${B}/auth/logout`, {}, { withCredentials: true }),
       );
     } catch {
       // Clear the local session even if the server request fails.
