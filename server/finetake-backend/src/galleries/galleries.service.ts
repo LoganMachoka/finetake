@@ -17,7 +17,7 @@ import { CreateGalleryDto, UpdateGalleryDto } from './dto/galleries.dto';
 import {
   FinetakeCloudinaryService,
   FinetakeUploadResult,
-} from 'src/shared/cloudinary/cloudinary.service';
+} from '../shared/cloudinary/cloudinary.service';
 
 const ACTIVE_OWNER = { status: 'ACTIVE', deletedAt: null } as const;
 
