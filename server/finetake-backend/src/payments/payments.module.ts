@@ -1,7 +1,13 @@
+
 import { Module } from '@nestjs/common';
-import { MpesaService } from './mpesa.service';
+
 import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
+import { MpesaService } from './mpesa.service';
 
-@Module({ controllers: [PaymentsController], providers: [PaymentsService, MpesaService] })
+@Module({
+  controllers: [PaymentsController],
+  providers: [PaymentsService, MpesaService],
+  exports: [PaymentsService],
+})
 export class PaymentsModule {}

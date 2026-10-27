@@ -7,6 +7,10 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
 enum Role {
   CUSTOMER
   PHOTOGRAPHER
@@ -53,7 +57,6 @@ enum AssetKind {
   STORY_VIDEO
 }
 
-// NEW: thumbnails/watermarks are generated async; never show a photo before it is ACTIVE
 enum PhotoStatus {
   PROCESSING
   ACTIVE
@@ -79,41 +82,103 @@ enum LedgerType {
   CREATOR_EARNING
 }
 
+enum OutboxStatus {
+  PENDING
+  QUEUED
+  PROCESSED
+  DELIVERED
+  FAILED
+}
+
+enum MediaUploadAttemptStatus {
+  PENDING
+  UPLOADING
+  UPLOADED
+  COMMITTED
+  CLEANED
+  VERIFIED
+  FAILED
+  ABANDONED
+}
+
+// ---------------------------------------------------------------------------
+// FIX #1 — NotificationEventType was missing MESSAGE_SENT (and a couple of
+// other values the app actually emits). Every error like:
+//   Type '"MESSAGE_SENT"' is not assignable to type 'NotificationEventType'
+// comes from this enum. Add the missing values here.
+// ---------------------------------------------------------------------------
+
+enum NotificationEventType {
+  POST_LIKED
+  POST_COMMENTED
+  POST_SAVED
+  USER_FOLLOWED
+
+  // Messaging / conversation events
+  MESSAGE_SENT
+  CONVERSATION_CREATED
+
+  // Generic lifecycle (used by the existing NotificationEventType type file)
+  CREATED
+  UPDATED
+  DELETED
+
+  // Extra profile events used elsewhere in the app
+  FOLLOWED
+  PROFILE_VIEWED
+}
+
+enum ConversationMessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  FILE
+  SYSTEM
+}
+
+// ---------------------------------------------------------------------------
+// User
+// ---------------------------------------------------------------------------
+
 model User {
-  id            String     @id @default(uuid()) @db.Uuid
-  email         String     @unique
-  phone         String?    @unique // NEW: E.164. Phone OTP login is the likely next step in Kenya
+  id            String      @id @default(uuid()) @db.Uuid
+  email         String      @unique
+  phone         String?     @unique
   passwordHash  String
-  role          Role       @default(CUSTOMER)
-  status        UserStatus @default(ACTIVE)
-  handle        String     @unique
+  role          Role        @default(CUSTOMER)
+  status        UserStatus  @default(ACTIVE)
+  handle        String      @unique
   displayName   String
-  bio           String?
-  location      String?
-  avatarAssetId String?    @db.Uuid
+  bio           String?     @db.VarChar(500)
+  location      String?     @db.VarChar(120)
+  avatarAssetId String?     @db.Uuid
   avatarAsset   MediaAsset? @relation("UserAvatar", fields: [avatarAssetId], references: [id], onDelete: SetNull)
-  verified      Boolean    @default(false)
-  failedLogins  Int        @default(0)
+  verified      Boolean     @default(false)
+  failedLogins  Int         @default(0)
   lockedUntil   DateTime?
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
-  deletedAt     DateTime? // NEW: soft delete. Never hard-delete users who own paid content
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  deletedAt     DateTime?
 
-  notifications Notification[] @relation("UserNotifications")
+  notifications            Notification[]            @relation("UserNotifications")
+  refreshTokens            RefreshToken[]
+  posts                    Post[]
+  comments                 Comment[]
+  likes                    Like[]
+  saves                    Save[]
+  galleries                Gallery[]
+  purchases                PhotoPurchase[]
+  payments                 Payment[]
+  followers                Follow[]                  @relation("following")
+  following                Follow[]                  @relation("follower")
+  assets                   MediaAsset[]
+  stories                  Story[]
+  storyViews               StoryView[]
+  conversationParticipants ConversationParticipant[]
+  sentConversationMessages ConversationMessage[]
 
-  refreshTokens RefreshToken[]
-  posts         Post[]
-  comments      Comment[]
-  likes         Like[]
-  saves         Save[]
-  galleries     Gallery[]
-  purchases     PhotoPurchase[]
-  payments      Payment[]
-  followers     Follow[]        @relation("following")
-  following     Follow[]        @relation("follower")
-  assets        MediaAsset[]
-  stories     Story[]
-  storyViews  StoryView[]
+  @@index([status, createdAt(sort: Desc)])
+  @@index([deletedAt])
 }
 
 model RefreshToken {
@@ -125,33 +190,40 @@ model RefreshToken {
   revokedAt  DateTime?
   replacedBy String?   @db.Uuid
   createdAt  DateTime  @default(now())
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([familyId])
+  @@index([expiresAt])
 }
 
 model Follow {
   followerId  String   @db.Uuid
   followingId String   @db.Uuid
   createdAt   DateTime @default(now())
-  follower    User     @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
-  following   User     @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  follower  User @relation("follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("following", fields: [followingId], references: [id], onDelete: Cascade)
 
   @@id([followerId, followingId])
   @@index([followingId])
+  @@index([followerId, createdAt(sort: Desc)])
 }
+
+// ---------------------------------------------------------------------------
+// Media
+// ---------------------------------------------------------------------------
 
 model MediaAsset {
   id              String    @id @default(uuid()) @db.Uuid
   ownerId         String    @db.Uuid
   kind            AssetKind
   storageKey      String    @unique
-  storageProvider String    @default("CLOUDINARY")
-  resourceType    String    @default("image")
-  deliveryType    String    @default("upload")
-  story           Story?
-  mime            String
+  storageProvider String    @default("CLOUDINARY") @db.VarChar(32)
+  resourceType    String    @default("image") @db.VarChar(20)
+  deliveryType    String    @default("upload") @db.VarChar(20)
+  mime            String    @db.VarChar(127)
   width           Int?
   height          Int?
   bytes           Int
@@ -160,65 +232,108 @@ model MediaAsset {
   owner     User        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   postMedia PostMedia[]
   avatarOf  User[]      @relation("UserAvatar")
+  story     Story?
 
   @@index([ownerId])
-  @@index([kind, createdAt])
+  @@index([kind, createdAt(sort: Desc)])
 }
 
+model MediaUploadAttempt {
+  id              String                   @id @default(uuid()) @db.Uuid
+  ownerId         String                   @db.Uuid
+  uploadType      AssetKind
+  publicId        String                   @unique
+  storageProvider String                   @default("CLOUDINARY") @db.VarChar(32)
+  resourceType    String                   @default("image") @db.VarChar(20)
+  deliveryType    String                   @default("upload") @db.VarChar(20)
+  mime            String?                  @db.VarChar(127)
+  bytes           Int?
+  status          MediaUploadAttemptStatus @default(PENDING)
+  assetId         String?                  @db.Uuid
+  error           String?                  @db.VarChar(500)
+  attempts        Int                      @default(0)
+  cloudinaryType  String                   @default("upload") @db.VarChar(20)
+  availableAt     DateTime                 @default(now())
+  uploadedAt      DateTime?
+  committedAt     DateTime?
+  cleanedAt       DateTime?
+  lastCheckedAt   DateTime?
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
+
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([status, availableAt])
+  @@index([status, updatedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Posts / social
+// ---------------------------------------------------------------------------
+
 model Post {
-  id           String      @id @default(uuid()) @db.Uuid
-  authorId     String      @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
+  authorId     String    @db.Uuid
   type         PostType
-  caption      String      @db.VarChar(2200)
-  location     String?     @db.VarChar(120)
-  cta          PostCta     @default(NONE)
-  galleryId    String?     @db.Uuid
-  likeCount    Int         @default(0)
-  commentCount Int         @default(0)
-  createdAt    DateTime    @default(now())
+  caption      String    @db.VarChar(2200)
+  location     String?   @db.VarChar(120)
+  cta          PostCta   @default(NONE)
+  galleryId    String?   @db.Uuid
+  likeCount    Int       @default(0)
+  commentCount Int       @default(0)
+  createdAt    DateTime  @default(now())
   deletedAt    DateTime?
-  author       User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  gallery      Gallery?    @relation(fields: [galleryId], references: [id], onDelete: SetNull)
-  media        PostMedia[]
-  comments     Comment[]
-  likes        Like[]
-  saves        Save[]
+
+  author   User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  gallery  Gallery?    @relation(fields: [galleryId], references: [id], onDelete: SetNull)
+  media    PostMedia[]
+  comments Comment[]
+  likes    Like[]
+  saves    Save[]
 
   @@index([createdAt(sort: Desc), id])
   @@index([authorId, createdAt(sort: Desc)])
-  @@index([likeCount(sort: Desc), createdAt(sort: Desc)])
+  @@index([galleryId])
+  @@index([deletedAt, createdAt(sort: Desc), id])
+  @@index([authorId, deletedAt, createdAt(sort: Desc)])
 }
 
 model PostMedia {
-  postId   String     @db.Uuid
-  assetId  String     @db.Uuid
+  postId   String @db.Uuid
+  assetId  String @db.Uuid
   position Int
-  post     Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
-  asset    MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  post  Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  asset MediaAsset @relation(fields: [assetId], references: [id], onDelete: Cascade)
 
   @@id([postId, assetId])
+  @@index([assetId])
+  @@index([postId, position])
 }
 
 model Like {
   userId    String   @db.Uuid
   postId    String   @db.Uuid
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@id([userId, postId])
   @@index([postId])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model Save {
   userId    String   @db.Uuid
   postId    String   @db.Uuid
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 
   @@id([userId, postId])
   @@index([userId, createdAt(sort: Desc)])
+  @@index([postId])
 }
 
 model Comment {
@@ -228,11 +343,18 @@ model Comment {
   body      String    @db.VarChar(1000)
   createdAt DateTime  @default(now())
   deletedAt DateTime?
-  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
-  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@index([postId, createdAt(sort: Desc)])
+  @@index([postId, deletedAt, createdAt(sort: Desc)])
+  @@index([authorId])
 }
+
+// ---------------------------------------------------------------------------
+// Galleries / photos
+// ---------------------------------------------------------------------------
 
 model Gallery {
   id          String    @id @default(uuid()) @db.Uuid
@@ -244,63 +366,72 @@ model Gallery {
   priceKes    Int
   isPublished Boolean   @default(false)
   createdAt   DateTime  @default(now())
-  owner       User      @relation(fields: [ownerId], references: [id], onDelete: Restrict) // CHANGED: was Cascade
-  photos      Photo[]
-  posts       Post[]
+
+  owner  User    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  photos Photo[]
+  posts  Post[]
 
   @@index([ownerId, createdAt(sort: Desc)])
+  @@index([isPublished, createdAt(sort: Desc)])
 }
 
 model Photo {
-  id              String          @id @default(uuid()) @db.Uuid
-  galleryId       String          @db.Uuid
-  // CHANGED: removed ownerId. It had no FK/relation (orphan-able) and duplicates gallery.ownerId
-  originalAssetId String          @unique @db.Uuid
-  thumbAssetId    String          @unique @db.Uuid
+  id              String      @id @default(uuid()) @db.Uuid
+  galleryId       String      @db.Uuid
+  originalAssetId String      @unique @db.Uuid
+  thumbAssetId    String      @unique @db.Uuid
   priceKes        Int
-  status          PhotoStatus     @default(PROCESSING) // NEW
-  sortOrder       Int             @default(0) // NEW
-  createdAt       DateTime        @default(now())
-  gallery         Gallery         @relation(fields: [galleryId], references: [id], onDelete: Cascade)
-  purchases       PhotoPurchase[]
-  payments        Payment[]
+  status          PhotoStatus @default(PROCESSING)
+  sortOrder       Int         @default(0)
+  createdAt       DateTime    @default(now())
 
-  @@index([galleryId, status, sortOrder]) // CHANGED: was [galleryId, createdAt]
+  gallery   Gallery         @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  purchases PhotoPurchase[]
+  payments  Payment[]
+
+  @@index([galleryId, status, sortOrder, id])
 }
+
+// ---------------------------------------------------------------------------
+// Payments
+// ---------------------------------------------------------------------------
 
 model Payment {
   id                String         @id @default(uuid()) @db.Uuid
   userId            String         @db.Uuid
   purpose           PaymentPurpose
   photoId           String?        @db.Uuid
-  amountKes         Int // server-computed from Photo.priceKes, never client-supplied
+  amountKes         Int
   platformFeeKes    Int
-  creatorEarningKes Int // invariant: platformFeeKes + creatorEarningKes = amountKes (CHECK in v1_guards.sql)
-  phone             String
+  creatorEarningKes Int
+  phone             String         @db.VarChar(20)
   status            PaymentStatus  @default(INITIATED)
-  merchantRequestId String?
-  checkoutRequestId String?        @unique
-  mpesaReceipt      String?        @unique
+  merchantRequestId String?        @db.VarChar(128)
+  checkoutRequestId String?        @unique @db.VarChar(128)
+  mpesaReceipt      String?        @unique @db.VarChar(64)
   resultCode        Int?
-  resultDesc        String?
-  idempotencyKey    String // CHANGED: required. NULLs bypass the unique below, so every request must carry a key
-  expiresAt         DateTime // NEW: when the STK request is considered dead (drives the reconciliation sweep)
-  lastQueriedAt     DateTime? // NEW: last STK Query API check
-  queryAttempts     Int            @default(0) // NEW
-  rawCallback       Json? // NEW: raw Safaricom payload for disputes/debugging
+  resultDesc        String?        @db.VarChar(500)
+  idempotencyKey    String         @db.VarChar(128)
+  expiresAt         DateTime
+  lastQueriedAt     DateTime?
+  queryAttempts     Int            @default(0)
+  rawCallback       Json?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
   completedAt       DateTime?
-  user              User           @relation(fields: [userId], references: [id])
-  photo             Photo?         @relation(fields: [photoId], references: [id])
-  purchase          PhotoPurchase?
-  ledger            LedgerEntry[]
+
+  user     User           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  photo    Photo?         @relation(fields: [photoId], references: [id], onDelete: Restrict)
+  purchase PhotoPurchase?
+  ledger   LedgerEntry[]
 
   @@unique([userId, idempotencyKey])
   @@index([status, createdAt])
-  @@index([status, expiresAt]) // NEW: "find stale INITIATED/PENDING payments"
-  @@index([userId, createdAt(sort: Desc)]) // NEW: payment history
-  @@index([photoId]) // NEW
+  @@index([status, expiresAt])
+  @@index([status, lastQueriedAt, expiresAt])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([photoId])
+  @@index([merchantRequestId])
 }
 
 model PhotoPurchase {
@@ -309,87 +440,214 @@ model PhotoPurchase {
   photoId   String   @db.Uuid
   paymentId String   @unique @db.Uuid
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id])
-  photo     Photo    @relation(fields: [photoId], references: [id])
-  payment   Payment  @relation(fields: [paymentId], references: [id])
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  photo   Photo   @relation(fields: [photoId], references: [id], onDelete: Restrict)
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
 
   @@unique([userId, photoId])
+  @@index([photoId])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
-// Append-only: application code only ever INSERTs into this table.
 model LedgerEntry {
   id          String     @id @default(uuid()) @db.Uuid
   paymentId   String     @db.Uuid
-  beneficiary String     @db.VarChar(64) // user id, or "PLATFORM"
+  beneficiary String     @db.VarChar(64)
   type        LedgerType
   amountKes   Int
   createdAt   DateTime   @default(now())
-  payment     Payment    @relation(fields: [paymentId], references: [id])
 
-  @@unique([paymentId, type, beneficiary]) // NEW: a replayed callback cannot double-post the ledger
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, type, beneficiary])
   @@index([paymentId])
-  @@index([beneficiary])
+  @@index([beneficiary, createdAt(sort: Desc)])
 }
+
+// ---------------------------------------------------------------------------
+// Audit
+// ---------------------------------------------------------------------------
 
 model AuditLog {
   id        String   @id @default(uuid()) @db.Uuid
   actorId   String?  @db.Uuid
   action    String   @db.VarChar(80)
   entity    String   @db.VarChar(40)
-  entityId  String?
-  ip        String?
+  entityId  String?  @db.VarChar(128)
+  ip        String?  @db.VarChar(45)
   meta      Json?
   createdAt DateTime @default(now())
 
   @@index([entity, entityId])
   @@index([actorId, createdAt])
+  @@index([createdAt])
 }
 
-model Story {
-  id          String    @id @default(uuid()) @db.Uuid
-  authorId    String    @db.Uuid
-  assetId     String    @unique @db.Uuid
-  caption     String?   @db.VarChar(500)
-  createdAt   DateTime  @default(now())
-  expiresAt   DateTime
-  deletedAt   DateTime?
+// ---------------------------------------------------------------------------
+// Stories
+// ---------------------------------------------------------------------------
 
-  author      User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
-  asset       MediaAsset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
-  views       StoryView[]
+model Story {
+  id        String    @id @default(uuid()) @db.Uuid
+  authorId  String    @db.Uuid
+  assetId   String    @unique @db.Uuid
+  caption   String?   @db.VarChar(500)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  deletedAt DateTime?
+
+  author User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  asset  MediaAsset  @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  views  StoryView[]
 
   @@index([expiresAt])
   @@index([authorId, expiresAt])
-  @@index([createdAt(sort: Desc)])
+  @@index([deletedAt, expiresAt])
 }
 
 model StoryView {
-  id        String   @id @default(uuid()) @db.Uuid
-  storyId   String   @db.Uuid
-  viewerId  String   @db.Uuid
-  viewedAt  DateTime @default(now())
+  id       String   @id @default(uuid()) @db.Uuid
+  storyId  String   @db.Uuid
+  viewerId String   @db.Uuid
+  viewedAt DateTime @default(now())
 
-  story     Story    @relation(fields: [storyId], references: [id], onDelete: Cascade)
-  viewer    User     @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+  story  Story @relation(fields: [storyId], references: [id], onDelete: Cascade)
+  viewer User  @relation(fields: [viewerId], references: [id], onDelete: Cascade)
 
   @@unique([storyId, viewerId])
   @@index([viewerId, viewedAt(sort: Desc)])
+  @@index([storyId, viewedAt(sort: Desc)])
 }
+
+// ---------------------------------------------------------------------------
+// Notifications
+// ---------------------------------------------------------------------------
 
 model Notification {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @db.Uuid
-  type      String
-  entityId  String?
-  actorIds  String[]
+  type      String   @db.VarChar(80)
+  entityId  String?  @db.VarChar(128)
+  actorIds  String[] @default([])
   count     Int      @default(1)
   seen      Boolean  @default(false)
   metadata  Json?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  user      User     @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
 
-  @@index([userId, seen])
+  user User @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, seen, createdAt(sort: Desc)])
   @@index([userId, type, entityId])
   @@index([userId, createdAt(sort: Desc)])
+}
+
+model NotificationOutbox {
+  id          String                @id @default(uuid()) @db.Uuid
+  eventType   NotificationEventType
+  payload     Json
+  status      OutboxStatus          @default(PENDING)
+  availableAt DateTime              @default(now())
+  processedAt DateTime?
+  deliveredAt DateTime?
+  attempts    Int                   @default(0)
+  lastError   String?               @db.VarChar(500)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  @@index([status, availableAt])
+  @@index([processedAt, createdAt])
+  @@index([eventType, processedAt])
+}
+
+// ---------------------------------------------------------------------------
+// Conversations
+// ---------------------------------------------------------------------------
+//
+// Notes on the fixes below:
+//   * ConversationParticipant already has `joinedAt` (the actual "createdAt"),
+//     `lastReadAt`, and `leftAt`. I keep all three and add a composite index
+//     that matches the unread-count query: (conversationId, senderId,
+//     createdAt).
+//   * ConversationMessage already has `type`, `isEdited`, `editedAt`,
+//     `isDeleted`, `deletedAt`, `attachments`. I keep all of them.
+//   * I add a `deletedById` nullable + index so soft-deletes can be audited
+//     without needing to look at message.senderId (useful for admin/mod
+//     deletes later — safe to omit if you don't want it).
+//   * I add a per-conversation `lastMessageAt` denormalized column so
+//     "recent conversations" ordering doesn't need to hit the messages
+//     table. It's maintained by the service (see previous answer) inside the
+//     same transaction that inserts a message.
+// ---------------------------------------------------------------------------
+
+model Conversation {
+  id            String   @id @default(uuid()) @db.Uuid
+  isGroup       Boolean  @default(false)
+  title         String?  @db.VarChar(120)
+  oneOnOneKey   String?  @unique
+
+  // Denormalized; updated in the same transaction as message insert so
+  // ORDER BY lastMessageAt DESC is index-only.
+  lastMessageAt DateTime?
+  lastMessageId String?  @db.Uuid
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  participants ConversationParticipant[]
+  messages     ConversationMessage[]
+
+  @@index([lastMessageAt(sort: Desc)])
+  @@index([updatedAt])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  id             String    @id @default(uuid()) @db.Uuid
+  conversationId String    @db.Uuid
+  userId         String    @db.Uuid
+  lastReadAt     DateTime?
+  joinedAt       DateTime  @default(now())
+  leftAt         DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId, leftAt])
+  @@index([conversationId, lastReadAt])
+  @@index([userId, lastReadAt])
+  @@map("conversation_participants")
+}
+
+model ConversationMessage {
+  id             String @id @default(uuid()) @db.Uuid
+  conversationId String @db.Uuid
+  senderId       String @db.Uuid
+
+  type        ConversationMessageType @default(TEXT)
+  content     String                  @default("")
+  attachments Json?
+
+  isEdited  Boolean   @default(false)
+  editedAt  DateTime?
+  isDeleted Boolean   @default(false)
+  deletedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@index([conversationId, createdAt, id])
+  @@index([senderId, createdAt])
+  // Fast unread-count query: WHERE conversationId IN (...) AND senderId != me
+  // AND createdAt > myLastReadAt — this index is the one that matters at 5k+
+  // users.
+  @@index([conversationId, senderId, createdAt])
+  // Fast cursor pagination on the message list.
+  @@index([conversationId, isDeleted, createdAt(sort: Desc), id])
+  @@map("conversation_messages")
 }

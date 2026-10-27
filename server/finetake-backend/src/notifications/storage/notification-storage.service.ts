@@ -1,42 +1,38 @@
-/* eslint-disable prettier/prettier */
-/* eslint-disable @typescript-eslint/no-unsafe-member-access */
-/* eslint-disable @typescript-eslint/no-unsafe-return */
-/* eslint-disable @typescript-eslint/no-unsafe-assignment */
-/* eslint-disable @typescript-eslint/await-thenable */
+
 /* eslint-disable prettier/prettier */
 import { Injectable } from '@nestjs/common';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { NotificationEvent } from '../events/notification-event.interface';
 import { NotificationRealtimeService } from '../realtime/notification-realtime.service';
-import { PrismaClient } from '@prisma/client';
-
-
 
 @Injectable()
 export class NotificationStorageService {
-  private prisma = new PrismaClient();
+  private readonly prisma = new PrismaClient();
 
-  constructor(private readonly realtime: NotificationRealtimeService) {}
+  constructor(
+    private readonly realtime: NotificationRealtimeService,
+  ) {}
 
   async store(event: NotificationEvent, aggregatable: boolean) {
-    // console.log('STORE CALLED', event, aggregatable); 
     let notification;
 
+    const metadata: Prisma.InputJsonValue | typeof Prisma.JsonNull =
+      event.metadata === undefined ? Prisma.JsonNull : event.metadata;
+
     if (!aggregatable) {
-      // Non-aggregatable: create directly
       notification = await this.prisma.notification.create({
         data: {
           userId: event.recipientId,
           actorIds: [event.actorId],
           type: event.type,
           entityId: event.entityId,
-          metadata: event.metadata,
+          metadata,
           count: 1,
           seen: false,
           createdAt: event.createdAt,
         },
       });
     } else {
-      // Aggregatable (likes, comments)
       const existing = await this.prisma.notification.findFirst({
         where: {
           userId: event.recipientId,
@@ -61,7 +57,7 @@ export class NotificationStorageService {
             actorIds: [event.actorId],
             type: event.type,
             entityId: event.entityId,
-            metadata: event.metadata,
+            metadata,
             count: 1,
             seen: false,
             createdAt: event.createdAt,
@@ -70,7 +66,6 @@ export class NotificationStorageService {
       }
     }
 
-    // Real-time push
     await this.realtime.emitToUser(event.recipientId, {
       id: notification.id,
       type: notification.type,

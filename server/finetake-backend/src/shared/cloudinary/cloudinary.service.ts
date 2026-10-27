@@ -17,6 +17,7 @@ import {
   import { extname } from 'node:path';
   import { Readable } from 'node:stream';
   import type { Express } from 'express';
+import { AssetKind } from '@prisma/client';
   
   export enum FinetakeUploadType {
     PROFILE_IMAGE = 'profile_image',
@@ -52,8 +53,9 @@ import {
   export interface FinetakeUploadResult extends UploadApiResponse {
     folder: string;
     uploadType: FinetakeUploadType;
+    type: 'upload' | 'authenticated' | 'private';
   }
-  
+
   @Injectable()
   export class FinetakeCloudinaryService implements OnModuleInit {
     private readonly logger = new Logger(FinetakeCloudinaryService.name);
@@ -528,7 +530,8 @@ import {
               ...result,
               folder: config.folder,
               uploadType,
-            });
+              type: (config.type ?? 'upload') as 'upload' | 'authenticated' | 'private',
+            } as FinetakeUploadResult & { type: string });
           },
         );
     
@@ -593,10 +596,11 @@ import {
             }
   
             resolve({
-              ...result,
-              folder: config.folder,
-              uploadType,
-            });
+  ...result,
+  folder: config.folder,
+  uploadType,
+  type: 'upload',
+});
           },
         );
   
@@ -650,4 +654,50 @@ import {
         );
       }
     }
+
+}
+
+ /**
+ * Maps the upload-intent enum (folder / transformations / resourceType)
+ * to the storage-category enum written to MediaUploadAttempt.uploadType.
+ *
+ * Several upload intents collapse to the same AssetKind by design —
+ * AssetKind describes *what the asset is used for*, not *how it was uploaded*.
+ *
+ * This function is exhaustive: adding a new FinetakeUploadType forces a
+ * compile error here until a mapping is decided.
+ */
+export function toAssetKind(t: FinetakeUploadType): AssetKind {
+  switch (t) {
+    case FinetakeUploadType.PROFILE_IMAGE:
+      return AssetKind.AVATAR;
+    case FinetakeUploadType.COMMUNITY_POST_IMAGE:
+      return AssetKind.POST_IMAGE;
+    case FinetakeUploadType.COMMUNITY_POST_VIDEO:
+      return AssetKind.STORY_VIDEO;
+    case FinetakeUploadType.PORTFOLIO_IMAGE:
+      return AssetKind.PORTFOLIO_IMAGE;
+    case FinetakeUploadType.EVENT_COVER:
+      return AssetKind.PROFILE_COVER;
+    case FinetakeUploadType.EVENT_PHOTO:
+      return AssetKind.PHOTO_ORIGINAL;
+    case FinetakeUploadType.EDITING_BEFORE:
+      return AssetKind.EDITING_BEFORE;
+    case FinetakeUploadType.EDITING_AFTER:
+      return AssetKind.EDITING_AFTER;
+    case FinetakeUploadType.STUDIO_COVER:
+      return AssetKind.STUDIO_IMAGE;
+    case FinetakeUploadType.STORY_MEDIA:
+      return AssetKind.STORY_IMAGE;
+    case FinetakeUploadType.RESOURCE_FILE:
+      return AssetKind.RESOURCE_FILE;
+    case FinetakeUploadType.GALLERY_PHOTO_ORIGINAL:
+      return AssetKind.PHOTO_ORIGINAL;
+    case FinetakeUploadType.GALLERY_PHOTO_THUMB:
+      return AssetKind.PHOTO_THUMB;
+    default: {
+      const _exhaustive: never = t;
+      return _exhaustive;
+    }
   }
+}

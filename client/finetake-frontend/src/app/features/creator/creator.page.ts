@@ -1,12 +1,27 @@
+
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { EMPTY, Subject, catchError, exhaustMap, finalize, startWith, switchMap, tap } from 'rxjs';
+import {
+  EMPTY,
+  Subject,
+  catchError,
+  exhaustMap,
+  finalize,
+  startWith,
+  switchMap,
+  tap,
+} from 'rxjs';
 
 import { Creator, GalleryRow, Post } from '../../core/models/models';
 import { Toast } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/icon.component';
-import { AvatarComponent, EmptyComponent, InViewDirective, VerifiedComponent } from '../../shared/ui';
+import {
+  AvatarComponent,
+  EmptyComponent,
+  InViewDirective,
+  VerifiedComponent,
+} from '../../shared/ui';
 import { PostCardComponent } from '../feed/post-card.component';
 import { Api } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -50,9 +65,6 @@ export class CreatorPage {
   constructor() {
     const handle$ = toObservable(this.handle);
 
-    // Each pipeline restarts on handle change; switchMap cancels the previous
-    // handle's in-flight requests, so stale responses can never be applied.
-
     // Profile
     handle$
       .pipe(
@@ -78,12 +90,14 @@ export class CreatorPage {
     handle$
       .pipe(
         tap(() => this.galleries.set([])),
-        switchMap((handle) => this.api.creatorGalleries(handle).pipe(catchError(() => EMPTY))),
+        switchMap((handle) =>
+          this.api.creatorGalleries(handle).pipe(catchError(() => EMPTY)),
+        ),
         takeUntilDestroyed(),
       )
       .subscribe((page) => this.galleries.set(page.items));
 
-    // Posts (first page + pagination)
+    // Posts: first page and pagination
     handle$
       .pipe(
         tap(() => {
@@ -93,9 +107,10 @@ export class CreatorPage {
         }),
         switchMap((handle) =>
           this.nextPage$.pipe(
-            startWith(undefined), // triggers the first page
+            startWith(undefined),
             exhaustMap(() => {
               this.loading.set(true);
+
               return this.api.feed('FOR_YOU', this.cursor(), handle).pipe(
                 finalize(() => this.loading.set(false)),
                 catchError(() => EMPTY),
@@ -116,8 +131,29 @@ export class CreatorPage {
     return !!me && me === this.c()?.handle;
   }
 
+  /**
+   * Opens the messaging page for this creator.
+   * Creator.id must be the creator's actual User ID.
+   */
+  message(creator: Creator): void {
+    const returnUrl = `/messages?userId=${encodeURIComponent(creator.id)}`;
+
+    if (!this.auth.isAuthed()) {
+      this.router.navigate(['/login'], {
+        queryParams: { returnUrl },
+      });
+      return;
+    }
+
+    this.router.navigate(['/messages'], {
+      queryParams: { userId: creator.id },
+    });
+  }
+
   loadMore(): void {
-    if (this.cursor() && !this.loading()) this.nextPage$.next();
+    if (this.cursor() && !this.loading()) {
+      this.nextPage$.next();
+    }
   }
 
   follow(creator: Creator): void {
@@ -127,6 +163,7 @@ export class CreatorPage {
       });
       return;
     }
+
     if (this.followLoading()) return;
 
     const next = !creator.isFollowing;
@@ -137,6 +174,7 @@ export class CreatorPage {
       isFollowing: next,
       followerCount: creator.followerCount + (next ? 1 : -1),
     });
+
     this.followLoading.set(true);
 
     this.api
@@ -147,8 +185,11 @@ export class CreatorPage {
       )
       .subscribe({
         error: (e) => {
-          // Roll back only if the user is still viewing the same profile
-          if (this.c()?.handle === creator.handle) this.c.set(creator);
+          // Roll back only if the same profile is still being viewed.
+          if (this.c()?.handle === creator.handle) {
+            this.c.set(creator);
+          }
+
           this.toast.error(e);
         },
       });

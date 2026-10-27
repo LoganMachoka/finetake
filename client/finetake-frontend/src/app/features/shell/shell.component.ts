@@ -1,6 +1,11 @@
 // shell.component.ts
 import { Component, inject } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet,
+} from '@angular/router';
 
 import { Toast } from '../../core/services/toast.service';
 import { AvatarComponent } from '../../shared/ui';
@@ -32,6 +37,9 @@ export class ShellComponent {
       { path: '/discover', label: 'Discover', icon: 'explore' },
       { path: '/notifications', label: 'Notifications', icon: 'notifications' },
       { path: '/my-photos', label: 'My photos', icon: 'image' },
+
+      { path: '/messages', label: 'Messages', icon: 'chat' },
+
       { path: '/saved', label: 'Saved', icon: 'bookmark' },
       { path: '/stories', label: 'Stories', icon: 'auto_stories' },
     ];
@@ -46,14 +54,14 @@ export class ShellComponent {
       { path: '/discover', label: 'Discover', icon: 'explore' },
       { path: '/create', label: 'Create', icon: 'add' },
       { path: '/my-photos', label: 'Photos', icon: 'image' },
-      this.auth.isAuthed()
-        ? { path: '/creator/' + this.auth.user()!.handle, label: 'Profile', icon: 'person' }
-        : { path: '/login', label: 'Log in', icon: 'person' },
+      { path: '/messages', label: 'Messages', icon: 'chat' },
     ];
   }
 
   search(q: string) {
-    this.router.navigate(['/discover'], { queryParams: { q: q.trim() || null } });
+    this.router.navigate(['/discover'], {
+      queryParams: { q: q.trim() || null },
+    });
   }
 
   async logout() {

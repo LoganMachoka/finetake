@@ -1,15 +1,51 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsString,
+  IsUUID,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class PayForPhotoDto {
-  @ApiProperty({ format: 'uuid' }) @IsUUID() photoId: string;
+  @ApiProperty({
+    format: 'uuid',
+    description: 'ID of the published photo to purchase',
+  })
+  @IsUUID()
+  photoId!: string;
 
-  @ApiProperty({ example: '0712345678', description: 'Safaricom number: 07XXXXXXXX, 01XXXXXXXX, +2547XXXXXXXX or 2547XXXXXXXX' })
-  @Transform(({ value }) => (typeof value === 'string' ? value.replace(/[\s-]/g, '') : value))
-  @Matches(/^(?:\+?254|0)[17]\d{8}$/, { message: 'Enter a valid Safaricom phone number' })
-  phone: string;
+  @ApiProperty({
+    example: '0712345678',
+    description:
+      'Safaricom mobile number: 07XXXXXXXX, 01XXXXXXXX, +2547XXXXXXXX or 2547XXXXXXXX',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string'
+      ? value.replace(/[\s-]/g, '')
+      : value,
+  )
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^(?:\+?254|0)[17]\d{8}$/, {
+    message: 'Enter a valid Safaricom phone number',
+  })
+  phone!: string;
 
-  @ApiPropertyOptional({ description: 'Client-generated key; retrying with the same key never double-charges' })
-  @IsOptional() @IsString() @Length(8, 64) idempotencyKey?: string;
+  @ApiProperty({
+    format: 'uuid',
+    description:
+      'Client-generated UUID. Reuse the same key when retrying the same payment request.',
+  })
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @IsUUID()
+  @MinLength(8)
+  @MaxLength(64)
+  idempotencyKey!: string;
 }

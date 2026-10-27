@@ -1,13 +1,36 @@
-/* eslint-disable prettier/prettier */
-import { Injectable } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
+
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectQueue } from '@nestjs/bullmq';
+import { Queue } from 'bullmq';
+
 import { NotificationEvent } from './notification-event.interface';
 
 @Injectable()
 export class NotificationEventsService {
-  constructor(private readonly eventEmitter: EventEmitter2) {}
+  private readonly logger = new Logger(NotificationEventsService.name);
 
-  emit(event: NotificationEvent) {
-    this.eventEmitter.emit('notification.event', event);
+  constructor(
+    @InjectQueue('notification-events')
+    private readonly queue: Queue<NotificationEvent>,
+  ) {}
+
+  async emit(event: NotificationEvent): Promise<void> {
+    const serializableEvent = {
+      ...event,
+      createdAt: event.createdAt ?? new Date(),
+    };
+
+    try {
+      await this.queue.add('process-notification-event', serializableEvent, {
+        jobId: undefined,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to enqueue notification event: ${event.type}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      throw error;
+    }
   }
 }

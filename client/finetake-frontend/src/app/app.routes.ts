@@ -1,5 +1,6 @@
 import { Routes } from '@angular/router';
 import { authGuard, creatorGuard } from './core/guards';
+import { DmInboxComponent } from './features/messages/dm-inbox.component';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/auth.page').then((m) => m.AuthPage), data: { mode: 'login' } },
@@ -23,6 +24,13 @@ export const routes: Routes = [
             (m) => m.StoriesComponent
           ),
       },
+      
+{
+  path: 'messages',
+  component: DmInboxComponent,
+  canActivate: [authGuard],
+}
+,
       {
         path: 'notifications',
         canActivate: [authGuard],

@@ -1,0 +1,613 @@
+<style>
+  .font-syne {
+    font-family: "Syne", sans-serif;
+  }
+  .font-dm {
+    font-family: "DM Sans", sans-serif;
+  }
+
+  @keyframes slideUp {
+    from {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+  @keyframes scaleIn {
+    from {
+      opacity: 0;
+      transform: scale(0.95) translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes bounce1 {
+    0%,
+    80%,
+    100% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes bounce2 {
+    0%,
+    80%,
+    100% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes bounce3 {
+    0%,
+    80%,
+    100% {
+      transform: translateY(0);
+    }
+    40% {
+      transform: translateY(-6px);
+    }
+  }
+
+  .anim-slide-up {
+    animation: slideUp 0.3s cubic-bezier(0.34, 1.05, 0.64, 1) both;
+  }
+  .anim-scale-in {
+    animation: scaleIn 0.2s ease both;
+  }
+  .anim-fade-in {
+    animation: fadeIn 0.18s ease both;
+  }
+
+  .dot1 {
+    animation: bounce1 1.2s ease infinite;
+  }
+  .dot2 {
+    animation: bounce2 1.2s ease 0.15s infinite;
+  }
+  .dot3 {
+    animation: bounce3 1.2s ease 0.3s infinite;
+  }
+
+  .msg-scroll::-webkit-scrollbar {
+    width: 3px;
+  }
+  .msg-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .msg-scroll::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 99px;
+  }
+
+  .emoji-scroll::-webkit-scrollbar {
+    width: 3px;
+  }
+  .emoji-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .emoji-scroll::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 99px;
+  }
+
+  .att-strip::-webkit-scrollbar {
+    display: none;
+  }
+  .att-strip {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+</style>
+
+<!-- ░░ MOBILE BACKDROP ░░ -->
+<div
+  class="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[9998] sm:hidden transition-opacity duration-300"
+  [class.opacity-0]="!isChatVisible"
+  [class.opacity-100]="isChatVisible"
+  [class.pointer-events-none]="!isChatVisible"
+  (click)="close.emit()"
+></div>
+
+<!-- ░░ CHAT PANEL ░░ -->
+<div
+  class="font-dm fixed z-[9999] transition-all duration-300 ease-out bottom-0 left-0 right-0 sm:bottom-5 sm:right-5 sm:left-auto sm:w-[400px] flex flex-col bg-white rounded-t-2xl sm:rounded-2xl shadow-xl ring-1 ring-ink/10 overflow-hidden h-[88vh] sm:h-[560px]"
+  [class.translate-y-full]="!isChatVisible"
+  [class.translate-y-0]="isChatVisible"
+  [class.anim-slide-up]="isChatVisible"
+  (click)="$event.stopPropagation()"
+>
+  <!-- ══════════════════════════════
+         HEADER
+         ══════════════════════════════ -->
+  <div
+    class="relative flex-shrink-0 flex items-center justify-between px-4 py-3.5 border-b border-ink/10 bg-white"
+  >
+    <!-- Drag handle (mobile only) -->
+    <div
+      class="absolute top-2.5 left-1/2 -translate-x-1/2 w-10 h-1 rounded-full bg-ink/10 sm:hidden"
+    ></div>
+
+    <div class="flex items-center gap-3 mt-1 sm:mt-0">
+      <!-- Avatar -->
+      <div class="relative flex-shrink-0">
+        <img
+          [src]="participantImage"
+          alt="Profile"
+          class="w-10 h-10 rounded-full object-cover ring-1 ring-ink/10"
+        />
+        <span
+          class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 ring-2 ring-white rounded-full"
+        ></span>
+      </div>
+      <!-- Name + status -->
+      <div>
+        <p
+          class="font-display text-sm font-bold text-ink tracking-tight leading-tight"
+        >
+          {{ participantName }}
+        </p>
+        <p class="text-[0.7rem] text-emerald-500 font-semibold">Active now</p>
+      </div>
+    </div>
+
+    <!-- Close -->
+    <button
+      (click)="close.emit(); isChatVisible = false"
+      class="w-8 h-8 flex items-center justify-center rounded-full text-mist hover:text-ink hover:bg-ink/5 transition-colors"
+      aria-label="Close chat"
+    >
+      <span class="material-icons" style="font-size: 18px">close</span>
+    </button>
+  </div>
+
+  <!-- ── Meta bar ── -->
+  <div
+    class="flex-shrink-0 flex items-center justify-between px-4 py-2 bg-ink/[0.02] border-b border-ink/10 text-[0.7rem] text-mist"
+  >
+    <div class="flex items-center gap-1.5">
+      <span class="material-icons" style="font-size: 13px"
+        >chat_bubble_outline</span
+      >
+      <span
+        >{{ messages.length }}
+        {{ messages.length === 1 ? "message" : "messages" }}</span
+      >
+    </div>
+    <div class="flex items-center gap-1">
+      <span class="material-icons" style="font-size: 13px">lock</span>
+      <span>End-to-end encrypted</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+         MESSAGES AREA
+         ══════════════════════════════ -->
+  <div
+    #messagesContainer
+    class="msg-scroll flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3 bg-ink/[0.02]"
+  >
+    <!-- Empty state -->
+    <div
+      *ngIf="messages.length === 0"
+      class="flex flex-col items-center justify-center flex-1 h-full text-center gap-3 py-12"
+    >
+      <div
+        class="w-16 h-16 rounded-2xl bg-white ring-1 ring-ink/10 flex items-center justify-center"
+      >
+        <span class="material-icons text-mist" style="font-size: 28px"
+          >chat_bubble_outline</span
+        >
+      </div>
+      <div>
+        <p class="font-display text-sm font-bold text-ink mb-0.5">
+          No messages yet
+        </p>
+        <p class="text-xs text-mist">
+          Start a conversation with {{ participantName }}
+        </p>
+      </div>
+    </div>
+
+    <!-- Message bubbles -->
+    <div
+      *ngFor="let msg of messages"
+      class="flex flex-col"
+      [class.items-end]="msg.senderId.toString() === myId"
+      [class.items-start]="msg.senderId.toString() !== myId"
+    >
+      <div class="relative max-w-[78%]">
+        <!-- Bubble -->
+        <div
+          class="px-3.5 py-2.5 rounded-2xl text-[13px] leading-relaxed transition-shadow duration-150"
+          [ngClass]="
+            msg.senderId.toString() === myId
+              ? 'bg-ink text-white rounded-br-sm'
+              : 'bg-white text-ink ring-1 ring-ink/10 rounded-bl-sm'
+          "
+        >
+          <!-- Content -->
+          <div class="relative break-words">
+            {{ getMessageDisplay(msg.content, msg.id) }}
+
+            <!-- Timestamp inside my bubble -->
+            <span
+              *ngIf="msg.senderId.toString() === myId"
+              class="text-[0.6rem] opacity-50 ml-2 align-bottom"
+            >
+              {{ msg.createdAt | timeAgo }}
+            </span>
+
+            <!-- 3-dot menu (own messages) -->
+            <div *ngIf="isMyMessage(msg)" class="absolute -top-2.5 -right-2.5">
+              <button
+                (click)="toggleMenu(msg.id); $event.stopPropagation()"
+                class="dm-menu-btn w-6 h-6 flex items-center justify-center rounded-full bg-white ring-1 ring-ink/10 hover:bg-ink/5 transition-colors"
+                title="Options"
+              >
+                <span class="material-icons text-mist" style="font-size: 13px"
+                  >more_vert</span
+                >
+              </button>
+
+              <!-- Dropdown -->
+              <div
+                *ngIf="isMenuOpen(msg.id)"
+                class="dm-menu anim-scale-in absolute right-0 top-7 bg-white shadow-xl rounded-xl py-1 min-w-[120px] z-10 ring-1 ring-ink/10 overflow-hidden"
+              >
+                <button
+                  (click)="openEditModal(msg); closeMenu(msg.id)"
+                  class="flex items-center gap-2 w-full px-3.5 py-2.5 text-xs text-ink hover:bg-ink/5 transition-colors"
+                >
+                  <span class="material-icons text-mist" style="font-size: 14px"
+                    >edit</span
+                  >Edit
+                </button>
+                <button
+                  (click)="openDeleteModal(msg); closeMenu(msg.id)"
+                  class="flex items-center gap-2 w-full px-3.5 py-2.5 text-xs text-red-600 hover:bg-red-50 transition-colors"
+                >
+                  <span
+                    class="material-icons text-red-400"
+                    style="font-size: 14px"
+                    >delete</span
+                  >Delete
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Read more toggle -->
+          <button
+            *ngIf="shouldShowReadMore(msg.content)"
+            (click)="toggleReadMore(msg.id)"
+            class="text-[0.65rem] mt-1 font-semibold block"
+            [ngClass]="
+              msg.senderId.toString() === myId ? 'text-white/60' : 'text-gold'
+            "
+          >
+            {{ expandedMessages[msg.id] ? "Read less" : "Read more" }}
+          </button>
+
+          <!-- Attachments -->
+          <ng-container *ngIf="msg.attachments?.length">
+            <div class="mt-2 flex flex-col gap-1.5">
+              <ng-container *ngFor="let att of msg.attachments">
+                <div
+                  *ngIf="att.type.startsWith('image')"
+                  class="relative rounded-xl overflow-hidden"
+                >
+                  <img
+                    [src]="att.url"
+                    class="rounded-xl max-h-48 w-full object-cover cursor-zoom-in hover:opacity-95 transition-opacity"
+                    (click)="openFilePreview(att)"
+                  />
+                  <div
+                    *ngIf="att.progress !== undefined && att.progress < 100"
+                    class="absolute inset-0 bg-ink/50 flex items-center justify-center rounded-xl"
+                  >
+                    <span class="text-white text-xs font-bold"
+                      >{{ att.progress }}%</span
+                    >
+                  </div>
+                </div>
+                <div
+                  *ngIf="att.type.startsWith('video')"
+                  class="relative rounded-xl overflow-hidden"
+                >
+                  <video
+                    [src]="att.url"
+                    controls
+                    class="rounded-xl max-h-48 w-full"
+                    preload="metadata"
+                  ></video>
+                </div>
+                <div
+                  *ngIf="
+                    !att.type.startsWith('image') &&
+                    !att.type.startsWith('video')
+                  "
+                  class="flex items-center gap-2 p-2.5 rounded-lg bg-ink/10 ring-1 ring-ink/10"
+                >
+                  <span class="material-icons" style="font-size: 16px"
+                    >attach_file</span
+                  >
+                  <a
+                    [href]="att.url"
+                    target="_blank"
+                    class="text-xs underline underline-offset-2 truncate flex-1"
+                    >{{ att.name }}</a
+                  >
+                </div>
+              </ng-container>
+            </div>
+          </ng-container>
+        </div>
+
+        <!-- Received message meta -->
+        <div
+          *ngIf="msg.senderId.toString() !== myId"
+          class="flex items-center gap-1.5 mt-1.5 ml-1 text-[0.65rem] text-mist"
+        >
+          <img
+            *ngIf="msg.sender?.profileImage"
+            [src]="msg.sender?.profileImage"
+            class="w-3.5 h-3.5 rounded-full object-cover ring-1 ring-ink/10"
+          />
+          <span>{{ msg.sender?.name || "Unknown" }}</span>
+          <span class="opacity-50">·</span>
+          <span>{{ msg.createdAt | timeAgo }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Typing indicator -->
+    <div *ngIf="typingUsers.length" class="flex items-center gap-2">
+      <div
+        class="flex items-center gap-1 px-3.5 py-2.5 bg-white ring-1 ring-ink/10 rounded-2xl rounded-bl-sm"
+      >
+        <div class="dot1 w-2 h-2 bg-mist rounded-full"></div>
+        <div class="dot2 w-2 h-2 bg-mist rounded-full"></div>
+        <div class="dot3 w-2 h-2 bg-mist rounded-full"></div>
+      </div>
+      <span class="text-[0.7rem] text-mist"
+        >{{ participantName }} is typing…</span
+      >
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════
+         COMPOSER
+         ══════════════════════════════ -->
+  <div class="flex-shrink-0 border-t border-ink/10 bg-white px-3 pb-3 pt-2.5">
+    <!-- Attachment previews -->
+    <div
+      *ngIf="selectedAttachments.length"
+      class="att-strip flex gap-2 mb-2.5 overflow-x-auto p-2 bg-ink/[0.02] ring-1 ring-ink/10 rounded-xl"
+    >
+      <div
+        *ngFor="let att of selectedAttachments; let i = index"
+        class="relative flex-shrink-0 group"
+      >
+        <img
+          *ngIf="att.type === 'IMAGE'"
+          [src]="att.previewUrl"
+          class="h-14 w-14 object-cover rounded-lg ring-1 ring-ink/10"
+        />
+        <video
+          *ngIf="att.type === 'VIDEO'"
+          [src]="att.previewUrl"
+          class="h-14 w-14 rounded-lg ring-1 ring-ink/10 object-cover"
+        ></video>
+        <div
+          *ngIf="att.type === 'FILE'"
+          class="h-14 w-14 rounded-lg bg-gold/10 ring-1 ring-gold/30 flex items-center justify-center"
+        >
+          <span class="material-icons text-gold" style="font-size: 22px"
+            >insert_drive_file</span
+          >
+        </div>
+        <button
+          (click)="removeAttachment(i)"
+          class="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center bg-red-500 text-white rounded-full text-[0.6rem] font-bold hover:bg-red-600 transition-colors"
+        >
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- Input row -->
+    <div class="flex items-center gap-2 relative">
+      <input
+        #fileInput
+        type="file"
+        class="hidden"
+        multiple
+        (change)="onFileSelected($event)"
+        accept="image/*,video/*,.pdf,.doc,.docx,.txt"
+      />
+
+      <!-- Attach -->
+      <button
+        (click)="fileInput.click()"
+        class="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full bg-ink/5 hover:bg-ink/10 text-mist transition-colors"
+      >
+        <span class="material-icons" style="font-size: 19px">attach_file</span>
+      </button>
+
+      <!-- Emoji trigger -->
+      <button
+        (click)="toggleEmojiPicker('input')"
+        class="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full bg-ink/5 hover:bg-gold/10 hover:text-gold text-mist transition-colors"
+      >
+        <span class="material-icons" style="font-size: 19px">mood</span>
+      </button>
+
+      <!-- Textarea + emoji picker -->
+      <div class="flex-1 relative">
+        <textarea
+          [(ngModel)]="newMessage"
+          (input)="onInputChange()"
+          rows="1"
+          placeholder="Write a message…"
+          class="w-full px-3.5 py-2.5 border border-ink/10 rounded-xl text-[13px] bg-ink/[0.02] focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-gold/20 focus:border-gold/50 resize-none transition-all duration-150 placeholder:text-mist"
+          style="min-height: 40px; max-height: 110px; overflow-y: auto"
+        ></textarea>
+
+        <!-- Emoji picker -->
+        <div
+          *ngIf="activeEmojiPicker === 'input'"
+          class="anim-scale-in absolute bottom-12 left-0 w-72 bg-white ring-1 ring-ink/10 rounded-2xl shadow-xl z-50 overflow-hidden"
+        >
+          <div
+            class="flex items-center justify-between px-3.5 py-2.5 border-b border-ink/10"
+          >
+            <span class="text-xs font-semibold text-ink">Emoji</span>
+            <button
+              (click)="toggleEmojiPicker('input')"
+              class="w-6 h-6 flex items-center justify-center rounded-full text-mist hover:bg-ink/5 transition-colors"
+            >
+              <span class="material-icons" style="font-size: 14px">close</span>
+            </button>
+          </div>
+          <!-- <div
+            class="emoji-scroll grid grid-cols-8 gap-px p-2 max-h-52 overflow-y-auto"
+          >
+            <button
+              *ngFor="let emoji of emojis"
+              (click)="addEmoji(emoji)"
+              class="p-1.5 hover:bg-ink/5 rounded-lg transition-colors text-lg hover:scale-110 transform active:scale-95"
+            >
+              {{ emoji }}
+            </button>
+          </div> -->
+        </div>
+      </div>
+
+      <!-- Send -->
+      <button
+        (click)="sendMessage()"
+        [disabled]="!newMessage.trim() && selectedAttachments.length === 0"
+        class="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full btn-dark disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150"
+      >
+        <span class="material-icons" style="font-size: 17px">send</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+       DELETE MODAL
+       ══════════════════════════════════════ -->
+<div
+  *ngIf="showDeleteModal"
+  class="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center p-0 sm:p-4 anim-fade-in bg-ink/55 backdrop-blur-sm"
+  (click)="cancelDelete()"
+>
+  <div
+    class="anim-scale-in w-full sm:max-w-sm bg-white sm:rounded-2xl rounded-t-2xl shadow-xl ring-1 ring-ink/10 overflow-hidden font-dm"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="h-1 bg-red-500"></div>
+    <div class="p-6 flex flex-col items-center gap-4 text-center">
+      <div
+        class="w-14 h-14 rounded-2xl bg-red-50 ring-1 ring-red-100 flex items-center justify-center"
+      >
+        <span class="material-icons text-red-500" style="font-size: 28px"
+          >delete_forever</span
+        >
+      </div>
+      <div>
+        <h3 class="font-display text-lg font-bold text-ink tracking-tight mb-1">
+          Delete message?
+        </h3>
+        <p class="text-xs text-mist leading-relaxed">
+          This can't be undone. The message will be permanently removed.
+        </p>
+      </div>
+      <div class="flex gap-3 w-full">
+        <button
+          (click)="cancelDelete()"
+          class="btn-ghost flex-1 py-2.5 text-xs font-semibold font-display rounded-full"
+        >
+          Cancel
+        </button>
+        <button
+          (click)="confirmDelete()"
+          class="flex-1 py-2.5 text-xs font-semibold font-display text-white bg-red-600 hover:bg-red-700 rounded-full transition-all"
+        >
+          Delete
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+       EDIT MODAL
+       ══════════════════════════════════════ -->
+<div
+  *ngIf="showEditModal"
+  class="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center p-0 sm:p-4 anim-fade-in bg-ink/55 backdrop-blur-sm"
+  (click)="cancelEdit()"
+>
+  <div
+    class="anim-scale-in w-full sm:max-w-md bg-white sm:rounded-2xl rounded-t-2xl shadow-xl ring-1 ring-ink/10 overflow-hidden font-dm"
+    (click)="$event.stopPropagation()"
+  >
+    <div class="flex items-center gap-3 px-5 py-4 border-b border-ink/10">
+      <div
+        class="w-9 h-9 rounded-full bg-gold/10 ring-1 ring-gold/30 flex items-center justify-center flex-shrink-0"
+      >
+        <span class="material-icons text-gold" style="font-size: 17px"
+          >edit_note</span
+        >
+      </div>
+      <h3 class="font-display text-base font-bold text-ink tracking-tight">
+        Edit message
+      </h3>
+    </div>
+
+    <div class="p-5 flex flex-col gap-4">
+      <textarea
+        [(ngModel)]="editedMessage"
+        rows="4"
+        class="w-full border border-ink/10 rounded-xl px-4 py-3 text-[13px] text-ink bg-ink/[0.02] focus:bg-white focus:ring-[3px] focus:ring-gold/20 focus:border-gold/50 focus:outline-none resize-none transition-all placeholder:text-mist"
+        placeholder="Edit your message…"
+        autofocus
+      ></textarea>
+
+      <div class="flex gap-3 justify-end">
+        <button
+          (click)="cancelEdit()"
+          class="btn-ghost px-5 py-2.5 text-xs font-semibold font-display rounded-full"
+        >
+          Cancel
+        </button>
+        <button
+          (click)="saveEdit()"
+          [disabled]="!editedMessage.trim()"
+          class="btn-dark px-5 py-2.5 text-xs font-semibold font-display rounded-full disabled:opacity-40 disabled:cursor-not-allowed"
+        >
+          Save changes
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

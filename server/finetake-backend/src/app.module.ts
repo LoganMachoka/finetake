@@ -1,9 +1,13 @@
+
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { EventEmitterModule } from '@nestjs/event-emitter';
+import { BullModule } from '@nestjs/bullmq';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+
 import { AuthModule } from './auth/auth.module';
 import { SuperAdminBootstrap } from './bootstrap/super-admin.service';
 import { CommonModule } from './common/common.module';
@@ -20,24 +24,54 @@ import { UsersModule } from './users/users.module';
 import { FinetakeCloudinaryModule } from './shared/cloudinary/cloudinary.module';
 import { StoriesModule } from './stories/stories.module';
 
+import { NotificationsModule } from './notifications/notification.module';
+import { ConversationsModule } from './conversations/conversations.module';
+
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+    }),
+
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],
-      useFactory: (c: ConfigService<Env, true>) => ({
-        secret: c.get('JWT_ACCESS_SECRET', { infer: true }),
-        signOptions: { expiresIn: c.get('JWT_ACCESS_TTL', { infer: true }), algorithm: 'HS256' },
+      useFactory: (config: ConfigService<Env, true>) => ({
+        secret: config.get('JWT_ACCESS_SECRET', { infer: true }),
+        signOptions: {
+          expiresIn: config.get('JWT_ACCESS_TTL', { infer: true }),
+          algorithm: 'HS256',
+        },
       }),
     }),
+
+    BullModule.forRoot({
+      connection: {
+        host: process.env.REDIS_HOST || '127.0.0.1',
+        port: Number(process.env.REDIS_PORT || 6379),
+        ...(process.env.REDIS_PASSWORD
+          ? { password: process.env.REDIS_PASSWORD }
+          : {}),
+      },
+    }),
+
+    EventEmitterModule.forRoot(),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     ScheduleModule.forRoot(),
-    PrismaModule, CommonModule, FinetakeCloudinaryModule,
-    AuthModule, UsersModule, PostsModule, GalleriesModule, PaymentsModule,
-    ScheduleModule.forRoot(),
-    StoriesModule,
 
+    PrismaModule,
+    CommonModule,
+    FinetakeCloudinaryModule,
+
+    AuthModule,
+    UsersModule,
+    PostsModule,
+    GalleriesModule,
+    PaymentsModule,
+    StoriesModule,
+    NotificationsModule,
+    ConversationsModule,
   ],
   controllers: [HealthController],
   providers: [

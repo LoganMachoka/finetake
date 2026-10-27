@@ -83,10 +83,10 @@
           <div class="[&_.material-icons]:text-white lg:[&_.material-icons]:text-ink [&_.count]:border-ink lg:[&_.count]:border-paper">
             <app-notification-badge />
           </div>
-          
-          <!-- Desktop User Avatar in header -->
+
+          <!-- User avatar in header (all breakpoints) -->
           @if (auth.user(); as u) {
-            <a [routerLink]="['/creator', u.handle]" class="hidden lg:block hover:opacity-80">
+            <a [routerLink]="['/creator', u.handle]" class="block hover:opacity-80">
               <ft-avatar [name]="u.displayName" [size]="32" />
             </a>
           }

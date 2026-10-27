@@ -28,3 +28,85 @@ export interface MyPhoto {
   id: string; purchasedAt: string; photoId: string; thumbnailUrl: string; downloadUrl: string;
   gallery: { id: string; title: string }; photographer: { handle: string; displayName: string };
 }
+
+export interface ConversationParticipant {
+  id: string;
+  name: string;
+  handle?: string;
+  profileImage?: string | null;   // API returns null when there's no avatar
+}
+
+
+export interface Conversation {
+  id: string;
+  title?: string | null;
+  isGroup: boolean;
+  participants: ConversationParticipant[];
+  createdAt?: string;             // getConversation() doesn't return these
+  updatedAt?: string;
+}
+export interface ConversationMessage {
+  id: string;
+  conversationId: string;
+  content: string;
+  createdAt: string;
+  senderId: string;
+  sender?: { id: string; name: string; profileImage?: string };
+  attachments?: MessageAttachment[] | null;
+}
+
+/** Request used to send a message over REST */
+export interface SendMessageRequest {
+  conversationId?: string;
+  recipientId?: string; // optional convenience: backend can create one-on-one
+  content: string;
+  // attachments?: string[] | null;
+  attachments?: MessageAttachment[] | null;
+}
+
+export interface MessageAttachment {
+  url: string;
+  type: string; // 'image', 'video', 'file', etc.
+  name: string;
+  progress?: number;
+}
+
+/** Request to start a 1:1 conversation (REST) */
+export interface StartConversationRequest {
+  participantIds: string[]; // backend expects participantIds or recipientId
+  isGroup?: boolean;
+  title?: string | null;
+}
+
+/** Conversation item as shown in conversation list */
+// --- Conversation summary (for sidebar/list) ---
+/** Item returned by GET /conversations */
+export interface ConversationSummary {
+  conversationId: string;         // was `id`
+  title?: string | null;
+  isGroup: boolean;
+  participants: ConversationParticipant[];
+  lastMessage: {
+    id: string;
+    content: string;
+    type: string;
+    createdAt: string;
+    sender: { id: string; name: string; profileImage?: string | null };
+  } | null;
+  unreadCount: number;
+}
+/** WebSocket events */
+export interface DmTypingEvent {
+  conversationId: string;
+  userId: string;
+  typing: boolean;
+}
+
+/** WebSocket client -> server payload */
+export interface DmSocketSendPayload {
+  conversationId?: string;
+  recipientId?: string;
+  content: string;
+  tempId?: string | null; // optional client temp id for local optimistic UI
+  attachments?: MessageAttachment[];
+}
