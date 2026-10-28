@@ -1,0 +1,358 @@
+:host {
+    display: block;
+    min-width: 0;
+    color: #192f59;
+  }
+  
+  .admin-dashboard {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 28px;
+  }
+  
+  .page-header,
+  .section-heading,
+  .post-row-header,
+  .post-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  
+  .page-header {
+    margin-bottom: 26px;
+  }
+  
+  .eyebrow {
+    margin: 0 0 8px;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+  }
+  
+  h1 {
+    margin: 0;
+    font-size: clamp(25px, 4vw, 34px);
+    font-weight: 800;
+    letter-spacing: -0.8px;
+  }
+  
+  .subtitle,
+  .section-heading p {
+    margin: 8px 0 0;
+    color: #718096;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  
+  .refresh-button,
+  .secondary-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 40px;
+    padding: 10px 15px;
+    border: 1px solid #dbe3ef;
+    border-radius: 9px;
+    background: #fff;
+    color: #192f59;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  
+  .refresh-button:hover,
+  .secondary-button:hover:not(:disabled) {
+    background: #f3f6fb;
+  }
+  
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 26px;
+  }
+  
+  .stat-card,
+  .data-section,
+  .post-row,
+  .loading-panel,
+  .empty-panel,
+  .error-panel {
+    border: 1px solid #e7ecf3;
+    border-radius: 13px;
+    background: #fff;
+  }
+  
+  .stat-card {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    min-width: 0;
+    padding: 20px;
+  }
+  
+  .stat-label {
+    color: #718096;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  
+  .stat-card strong {
+    font-size: clamp(22px, 3vw, 30px);
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    overflow-wrap: anywhere;
+  }
+  
+  .stat-caption {
+    color: #94a3b8;
+    font-size: 11px;
+  }
+  
+  .section-tabs {
+    display: flex;
+    gap: 7px;
+    overflow-x: auto;
+    margin-bottom: 18px;
+    padding-bottom: 4px;
+  }
+  
+  .section-tabs button {
+    flex: 0 0 auto;
+    padding: 11px 17px;
+    border: 1px solid #e1e7f0;
+    border-radius: 9px;
+    background: #fff;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  
+  .section-tabs button.active {
+    border-color: #192f59;
+    background: #192f59;
+    color: #fff;
+  }
+  
+  .data-section {
+    min-width: 0;
+    padding: 22px;
+    margin-bottom: 22px;
+  }
+  
+  .section-heading {
+    margin-bottom: 20px;
+  }
+  
+  .section-heading h2 {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 800;
+  }
+  
+  .record-count {
+    flex: 0 0 auto;
+    padding: 6px 10px;
+    border-radius: 20px;
+    background: #edf2f8;
+    color: #53647c;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #e7ecf3;
+    border-radius: 9px;
+  }
+  
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 12px;
+  }
+  
+  th {
+    padding: 13px 15px;
+    background: #f7f9fc;
+    color: #64748b;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  
+  td {
+    max-width: 280px;
+    padding: 14px 15px;
+    border-top: 1px solid #edf0f5;
+    color: #475569;
+    vertical-align: middle;
+    overflow-wrap: anywhere;
+  }
+  
+  tbody tr:hover {
+    background: #fbfcfe;
+  }
+  
+  .primary-cell,
+  .secondary-cell {
+    display: block;
+  }
+  
+  .primary-cell {
+    color: #192f59;
+    font-weight: 700;
+  }
+  
+  .secondary-cell {
+    max-width: 200px;
+    margin-top: 5px;
+    overflow-wrap: anywhere;
+    color: #94a3b8;
+    font-size: 10px;
+  }
+  
+  .role-chip,
+  .status-chip {
+    display: inline-flex;
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: #edf2f8;
+    color: #53647c;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  
+  .status-success {
+    background: #e8f5ed;
+    color: #247446;
+  }
+  
+  .status-failed {
+    background: #fff0f0;
+    color: #a33131;
+  }
+  
+  .posts-list {
+    display: grid;
+    gap: 12px;
+  }
+  
+  .post-row {
+    min-width: 0;
+    padding: 17px;
+  }
+  
+  .post-row-header {
+    flex-wrap: wrap;
+  }
+  
+  .post-row-header time {
+    color: #718096;
+    font-size: 11px;
+  }
+  
+  .post-caption {
+    margin: 14px 0;
+    color: #334155;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  
+  .post-meta {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-top: 12px;
+    border-top: 1px solid #edf0f5;
+    color: #718096;
+    font-size: 11px;
+  }
+  
+  .load-more {
+    display: flex;
+    justify-content: center;
+    margin-top: 18px;
+  }
+  
+  .loading-panel,
+  .empty-panel,
+  .error-panel {
+    padding: 22px;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+    text-align: center;
+  }
+  
+  .error-panel {
+    margin-bottom: 16px;
+    border-color: #f1d2d2;
+    background: #fffafa;
+    color: #a33131;
+  }
+  
+  .error-panel p {
+    margin: 0;
+  }
+  
+  .error-panel button {
+    margin-top: 10px;
+    padding: 6px 10px;
+    border: 1px solid #f1d2d2;
+    border-radius: 7px;
+    background: #fff;
+    color: #a33131;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  
+  @media (max-width: 850px) {
+    .admin-dashboard {
+      padding: 20px 14px;
+    }
+  
+    .stats-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  
+    .data-section {
+      padding: 16px;
+    }
+  }
+  
+  @media (max-width: 520px) {
+    .page-header {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  
+    .section-heading {
+      align-items: flex-start;
+    }
+  
+    .stat-card {
+      padding: 15px;
+    }
+  
+    .record-count {
+      font-size: 10px;
+    }
+  }

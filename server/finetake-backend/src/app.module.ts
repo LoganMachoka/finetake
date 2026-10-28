@@ -26,6 +26,10 @@ import { StoriesModule } from './stories/stories.module';
 
 import { NotificationsModule } from './notifications/notification.module';
 import { ConversationsModule } from './conversations/conversations.module';
+import { PhotographerDashboardModule } from './photographer-dashboard/photographer-dashboard.module';
+import { EditorDashboardModule } from './editor-dashboard/editor-dashboard.module';
+import { StudioDashboardModule } from './studio-dashboard/studio-dashboard.module';
+import { AdminDashboardModule } from './admin-dashboard/admin-dashboard.module';
 
 @Module({
   imports: [
@@ -72,6 +76,10 @@ import { ConversationsModule } from './conversations/conversations.module';
     StoriesModule,
     NotificationsModule,
     ConversationsModule,
+    PhotographerDashboardModule,
+    EditorDashboardModule,
+    StudioDashboardModule,
+    AdminDashboardModule,
   ],
   controllers: [HealthController],
   providers: [

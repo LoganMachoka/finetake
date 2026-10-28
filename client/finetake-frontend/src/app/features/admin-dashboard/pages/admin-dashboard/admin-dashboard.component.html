@@ -1,0 +1,372 @@
+<main class="admin-dashboard">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">PLATFORM MANAGEMENT</p>
+        <h1>Admin dashboard</h1>
+        <p class="subtitle">
+          Monitor platform activity, users, payments and audit records.
+        </p>
+      </div>
+  
+      <button
+        type="button"
+        class="refresh-button"
+        (click)="loadOverview()"
+        [disabled]="overviewLoading"
+      >
+        {{ overviewLoading ? 'Refreshing…' : 'Refresh statistics' }}
+      </button>
+    </header>
+  
+    <div *ngIf="overviewError" class="error-panel" role="alert">
+      <p>{{ overviewError }}</p>
+      <button type="button" (click)="retryOverview()">Try again</button>
+    </div>
+  
+    <div *ngIf="overviewLoading && !overview" class="loading-panel">
+      Loading platform statistics…
+    </div>
+  
+    <section
+      *ngIf="overview as data"
+      class="stats-grid"
+      aria-label="Platform statistics"
+    >
+      <article class="stat-card">
+        <span class="stat-label">Users</span>
+        <strong>{{ data.statistics.users | number }}</strong>
+        <span class="stat-caption">Registered accounts</span>
+      </article>
+  
+      <article class="stat-card">
+        <span class="stat-label">Posts</span>
+        <strong>{{ data.statistics.posts | number }}</strong>
+        <span class="stat-caption">Platform content</span>
+      </article>
+  
+      <article class="stat-card">
+        <span class="stat-label">Payments</span>
+        <strong>{{ data.statistics.payments | number }}</strong>
+        <span class="stat-caption">Recorded payments</span>
+      </article>
+  
+      <article class="stat-card">
+        <span class="stat-label">Revenue</span>
+        <strong>{{ data.statistics.revenueKes | number: '1.0-2' }}</strong>
+        <span class="stat-caption">KES reported by the API</span>
+      </article>
+    </section>
+  
+    <nav class="section-tabs" aria-label="Admin dashboard sections">
+      <button
+        type="button"
+        [class.active]="activeSection === 'users'"
+        [attr.aria-pressed]="activeSection === 'users'"
+        (click)="selectSection('users')"
+      >
+        Users
+      </button>
+  
+      <button
+        type="button"
+        [class.active]="activeSection === 'posts'"
+        [attr.aria-pressed]="activeSection === 'posts'"
+        (click)="selectSection('posts')"
+      >
+        Posts
+      </button>
+  
+      <button
+        type="button"
+        [class.active]="activeSection === 'payments'"
+        [attr.aria-pressed]="activeSection === 'payments'"
+        (click)="selectSection('payments')"
+      >
+        Payments
+      </button>
+  
+      <button
+        type="button"
+        [class.active]="activeSection === 'audit-logs'"
+        [attr.aria-pressed]="activeSection === 'audit-logs'"
+        (click)="selectSection('audit-logs')"
+      >
+        Audit logs
+      </button>
+    </nav>
+  
+    <!-- USERS -->
+    <section class="data-section" *ngIf="activeSection === 'users'">
+      <div class="section-heading">
+        <div>
+          <h2>User accounts</h2>
+          <p>Review registered platform accounts.</p>
+        </div>
+        <span class="record-count">{{ users.length }} loaded</span>
+      </div>
+  
+      <div *ngIf="usersError" class="error-panel" role="alert">
+        <p>{{ usersError }}</p>
+        <button type="button" (click)="retryUsers()">Try again</button>
+      </div>
+  
+      <div *ngIf="usersLoading && !users.length" class="loading-panel">
+        Loading users…
+      </div>
+  
+      <div class="table-wrap" *ngIf="users.length">
+        <table>
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let user of users; trackBy: trackUser">
+              <td>
+                <strong class="primary-cell">{{ user.displayName }}</strong>
+                <span class="secondary-cell">&#64;{{ user.handle }}</span>
+              </td>
+              <td>{{ user.email || '—' }}</td>
+              <td><span class="role-chip">{{ user.role }}</span></td>
+              <td>
+                <span class="status-chip">{{ user.status || 'Unknown' }}</span>
+              </td>
+              <td>{{ user.createdAt | date: 'mediumDate' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+  
+      <div
+        *ngIf="!usersLoading && !usersError && !users.length"
+        class="empty-panel"
+      >
+        No users found.
+      </div>
+  
+      <div class="load-more" *ngIf="usersHasMore">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="usersLoading"
+          (click)="loadUsers()"
+        >
+          {{ usersLoading ? 'Loading…' : 'Load more users' }}
+        </button>
+      </div>
+    </section>
+  
+    <!-- POSTS -->
+    <section class="data-section" *ngIf="activeSection === 'posts'">
+      <div class="section-heading">
+        <div>
+          <h2>Platform posts</h2>
+          <p>Inspect published platform content.</p>
+        </div>
+        <span class="record-count">{{ posts.length }} loaded</span>
+      </div>
+  
+      <div *ngIf="postsError" class="error-panel" role="alert">
+        <p>{{ postsError }}</p>
+        <button type="button" (click)="retryPosts()">Try again</button>
+      </div>
+  
+      <div *ngIf="postsLoading && !posts.length" class="loading-panel">
+        Loading posts…
+      </div>
+  
+      <div class="posts-list" *ngIf="posts.length">
+        <article class="post-row" *ngFor="let post of posts; trackBy: trackPost">
+          <div class="post-row-header">
+            <span class="role-chip">{{ post.type }}</span>
+            <time>{{ post.createdAt | date: 'mediumDate' }}</time>
+          </div>
+  
+          <p class="post-caption">
+            {{ post.caption || 'No caption provided.' }}
+          </p>
+  
+          <div class="post-meta">
+            <span>
+              By
+              {{ post.author?.displayName || post.author?.handle || 'Unknown user' }}
+            </span>
+            <span *ngIf="post._count">
+              {{ post._count.likes }} likes ·
+              {{ post._count.comments }} comments ·
+              {{ post._count.saves }} saves
+            </span>
+          </div>
+        </article>
+      </div>
+  
+      <div
+        *ngIf="!postsLoading && !postsError && !posts.length"
+        class="empty-panel"
+      >
+        No posts found.
+      </div>
+  
+      <div class="load-more" *ngIf="postsHasMore">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="postsLoading"
+          (click)="loadPosts()"
+        >
+          {{ postsLoading ? 'Loading…' : 'Load more posts' }}
+        </button>
+      </div>
+    </section>
+  
+    <!-- PAYMENTS -->
+    <section class="data-section" *ngIf="activeSection === 'payments'">
+      <div class="section-heading">
+        <div>
+          <h2>Payments</h2>
+          <p>Review recorded payment transactions.</p>
+        </div>
+        <span class="record-count">{{ payments.length }} loaded</span>
+      </div>
+  
+      <div *ngIf="paymentsError" class="error-panel" role="alert">
+        <p>{{ paymentsError }}</p>
+        <button type="button" (click)="retryPayments()">Try again</button>
+      </div>
+  
+      <div *ngIf="paymentsLoading && !payments.length" class="loading-panel">
+        Loading payments…
+      </div>
+  
+      <div class="table-wrap" *ngIf="payments.length">
+        <table>
+          <thead>
+            <tr>
+              <th>Customer</th>
+              <th>Amount (KES)</th>
+              <th>Platform fee</th>
+              <th>Creator earning</th>
+              <th>Status</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let payment of payments; trackBy: trackPayment">
+              <td>
+                <strong class="primary-cell">
+                  {{ payment.user?.displayName || payment.user?.handle || 'Unknown' }}
+                </strong>
+                <span class="secondary-cell">
+                  {{ payment.id }}
+                </span>
+              </td>
+              <td>{{ payment.amountKes | number: '1.0-2' }}</td>
+              <td>{{ payment.platformFeeKes | number: '1.0-2' }}</td>
+              <td>{{ payment.creatorEarningKes | number: '1.0-2' }}</td>
+              <td>
+                <span
+                  class="status-chip"
+                  [class.status-success]="payment.status === 'SUCCESS'"
+                  [class.status-failed]="payment.status === 'FAILED' || payment.status === 'CANCELLED' || payment.status === 'EXPIRED'"
+                >
+                  {{ payment.status }}
+                </span>
+              </td>
+              <td>{{ (payment.completedAt || payment.createdAt) | date: 'mediumDate' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+  
+      <div
+        *ngIf="!paymentsLoading && !paymentsError && !payments.length"
+        class="empty-panel"
+      >
+        No payments found.
+      </div>
+  
+      <div class="load-more" *ngIf="paymentsHasMore">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="paymentsLoading"
+          (click)="loadPayments()"
+        >
+          {{ paymentsLoading ? 'Loading…' : 'Load more payments' }}
+        </button>
+      </div>
+    </section>
+  
+    <!-- AUDIT LOGS -->
+    <section class="data-section" *ngIf="activeSection === 'audit-logs'">
+      <div class="section-heading">
+        <div>
+          <h2>Audit logs</h2>
+          <p>Review available system audit records.</p>
+        </div>
+        <span class="record-count">{{ auditLogs.length }} loaded</span>
+      </div>
+  
+      <div *ngIf="auditLogsError" class="error-panel" role="alert">
+        <p>{{ auditLogsError }}</p>
+        <button type="button" (click)="retryAuditLogs()">Try again</button>
+      </div>
+  
+      <div
+        *ngIf="auditLogsLoading && !auditLogs.length"
+        class="loading-panel"
+      >
+        Loading audit logs…
+      </div>
+  
+      <div class="table-wrap" *ngIf="auditLogs.length">
+        <table>
+          <thead>
+            <tr>
+              <th>Action / event</th>
+              <th>Entity</th>
+              <th>Entity ID</th>
+              <th>Actor ID</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let log of auditLogs; trackBy: trackAuditLog">
+              <td>
+                <strong class="primary-cell">
+                  {{ log.action || log.event || 'Audit event' }}
+                </strong>
+              </td>
+              <td>{{ log.entity || '—' }}</td>
+              <td>{{ log.entityId || '—' }}</td>
+              <td>{{ log.actorId || log.userId || '—' }}</td>
+              <td>{{ log.createdAt | date: 'medium' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+  
+      <div
+        *ngIf="!auditLogsLoading && !auditLogsError && !auditLogs.length"
+        class="empty-panel"
+      >
+        No audit records found.
+      </div>
+  
+      <div class="load-more" *ngIf="auditLogsHasMore">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="auditLogsLoading"
+          (click)="loadAuditLogs()"
+        >
+          {{ auditLogsLoading ? 'Loading…' : 'Load more audit logs' }}
+        </button>
+      </div>
+    </section>
+  </main>

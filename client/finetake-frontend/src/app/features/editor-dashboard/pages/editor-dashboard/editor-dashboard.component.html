@@ -1,0 +1,157 @@
+
+<main class="dashboard">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">EDITOR WORKSPACE</p>
+        <h1>Dashboard</h1>
+        <p class="subtitle">
+          Track your audience and manage the work you share.
+        </p>
+      </div>
+  
+      <a routerLink="/create" class="primary-button">
+        <span aria-hidden="true">＋</span>
+        Create post
+      </a>
+    </header>
+  
+    @if (loadingOverview) {
+      <section class="loading-panel">Loading your dashboard…</section>
+    } @else if (overviewError) {
+      <section class="error-panel" role="alert">
+        {{ overviewError }}
+        <button type="button" (click)="loadOverview()">Retry</button>
+      </section>
+    } @else if (overview) {
+      <section class="welcome-panel">
+        <div class="welcome-avatar">
+          {{ overview.profile.displayName.charAt(0).toUpperCase() }}
+        </div>
+  
+        <div class="welcome-copy">
+          <p class="eyebrow">WELCOME BACK</p>
+          <h2>{{ overview.profile.displayName }}</h2>
+          <p>
+            @if (overview.profile.location) {
+              {{ overview.profile.location }} ·
+            }
+            @if (overview.profile.verified) {
+              Verified editor
+            } @else {
+              Editor account
+            }
+          </p>
+        </div>
+  
+        <a [routerLink]="['/creator', overview.profile.handle]" class="secondary-button">
+          View public profile
+        </a>
+      </section>
+  
+      <section class="stats-grid" aria-label="Account statistics">
+        <article class="stat-card">
+          <span class="stat-icon">▧</span>
+          <p>Total posts</p>
+          <strong>{{ overview.statistics.posts | number }}</strong>
+        </article>
+  
+        <article class="stat-card">
+          <span class="stat-icon">◎</span>
+          <p>Followers</p>
+          <strong>{{ overview.statistics.followers | number }}</strong>
+        </article>
+  
+        <article class="stat-card">
+          <span class="stat-icon">↗</span>
+          <p>Following</p>
+          <strong>{{ overview.statistics.following | number }}</strong>
+        </article>
+      </section>
+  
+      <section class="panel profile-panel">
+        <div>
+          <p class="eyebrow">YOUR PROFILE</p>
+          <h2>Build your creative presence</h2>
+          <p class="muted">
+            Keep your profile current so clients and other creators can learn
+            about your editing work.
+          </p>
+        </div>
+  
+        <a [routerLink]="['/creator', overview.profile.handle]" class="secondary-button">
+          View profile
+        </a>
+      </section>
+    }
+  
+    <section class="panel posts-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">YOUR CONTENT</p>
+          <h2>Recent posts</h2>
+        </div>
+  
+        <a routerLink="/create" class="text-link">Create post</a>
+      </div>
+  
+      @if (loadingPosts) {
+        <p class="muted">Loading posts…</p>
+      } @else if (postsError && posts.length === 0) {
+        <div class="inline-error" role="alert">
+          {{ postsError }}
+          <button type="button" (click)="loadPosts()">Retry</button>
+        </div>
+      } @else if (posts.length === 0) {
+        <div class="empty-state">
+          <span class="empty-icon">▧</span>
+          <h3>No posts yet</h3>
+          <p>Share your editing work with the Finetake community.</p>
+          <a routerLink="/create" class="secondary-button">Create your first post</a>
+        </div>
+      } @else {
+        <div class="post-list">
+          @for (post of posts; track post.id) {
+            <article class="post-item">
+              <div class="post-icon">▧</div>
+  
+              <div class="post-content">
+                <h3>{{ post.caption || 'Untitled post' }}</h3>
+                <p>
+                  {{ post.createdAt | date:'mediumDate' }}
+                  @if (post.location) {
+                    · {{ post.location }}
+                  }
+                </p>
+  
+                <div class="engagement">
+                  <span>♡ {{ post._count.likes }} likes</span>
+                  <span>▤ {{ post._count.comments }} comments</span>
+                  <span>⌑ {{ post._count.saves }} saves</span>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+  
+        @if (postsError) {
+          <div class="inline-error" role="alert">
+            {{ postsError }}
+          </div>
+        }
+  
+        @if (hasMore) {
+          <div class="load-more">
+            <button
+              type="button"
+              class="secondary-button"
+              [disabled]="loadingMore"
+              (click)="loadMore()"
+            >
+              {{ loadingMore ? 'Loading…' : 'Load more posts' }}
+            </button>
+          </div>
+        }
+      }
+    </section>
+  </main>
+  

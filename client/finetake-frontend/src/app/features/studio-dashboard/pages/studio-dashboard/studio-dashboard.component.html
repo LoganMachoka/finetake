@@ -1,0 +1,218 @@
+<main class="dashboard">
+    <header class="dashboard-header">
+      <div>
+        <p class="eyebrow">STUDIO WORKSPACE</p>
+        <h1>Studio dashboard</h1>
+        <p class="subtitle">
+          Manage your studio presence, galleries and published content.
+        </p>
+      </div>
+  
+      <a routerLink="/create" class="primary-button">
+        <span aria-hidden="true">+</span> Create post
+      </a>
+    </header>
+  
+    <section *ngIf="overviewError" class="error-panel" role="alert">
+      <p>{{ overviewError }}</p>
+      <button type="button" class="text-button" (click)="retryOverview()">
+        Try again
+      </button>
+    </section>
+  
+    <section *ngIf="loading && !overview" class="loading-panel">
+      Loading studio dashboard…
+    </section>
+  
+    <ng-container *ngIf="overview as data">
+      <section class="profile-panel">
+        <div class="profile-avatar" aria-hidden="true">
+          {{ data.profile.displayName.charAt(0).toUpperCase() }}
+        </div>
+  
+        <div class="profile-info">
+          <div class="profile-name">
+            <h2>{{ data.profile.displayName }}</h2>
+            <span *ngIf="data.profile.verified" class="verified">
+              Verified
+            </span>
+          </div>
+  
+          <p class="handle">&#64;{{ data.profile.handle }}</p>
+  
+          <p *ngIf="data.profile.bio" class="bio">{{ data.profile.bio }}</p>
+  
+          <p *ngIf="data.profile.location" class="location">
+            {{ data.profile.location }}
+          </p>
+        </div>
+      </section>
+  
+      <section class="stats-grid" aria-label="Studio statistics">
+        <article class="stat-card">
+          <span class="stat-label">Posts</span>
+          <strong>{{ data.statistics.posts | number }}</strong>
+        </article>
+  
+        <article class="stat-card">
+          <span class="stat-label">Followers</span>
+          <strong>{{ data.statistics.followers | number }}</strong>
+        </article>
+  
+        <article class="stat-card">
+          <span class="stat-label">Following</span>
+          <strong>{{ data.statistics.following | number }}</strong>
+        </article>
+  
+        <article class="stat-card">
+          <span class="stat-label">Galleries</span>
+          <strong>{{ data.statistics.galleries | number }}</strong>
+        </article>
+      </section>
+    </ng-container>
+  
+    <section class="content-section">
+      <div class="section-heading">
+        <div>
+          <h2>Studio galleries</h2>
+          <p>Review your gallery collection and publication status.</p>
+        </div>
+      </div>
+  
+      <div *ngIf="galleriesError" class="error-panel" role="alert">
+        <p>{{ galleriesError }}</p>
+        <button type="button" class="text-button" (click)="retryGalleries()">
+          Try again
+        </button>
+      </div>
+  
+      <div *ngIf="loadingGalleries && galleries.length === 0" class="loading-panel">
+        Loading galleries…
+      </div>
+  
+      <div
+        *ngIf="!loadingGalleries && !galleriesError && galleries.length === 0"
+        class="empty-panel"
+      >
+        <h3>No galleries yet</h3>
+        <p>Your studio galleries will appear here when available.</p>
+      </div>
+  
+      <div class="gallery-grid" *ngIf="galleries.length > 0">
+        <article
+          class="gallery-card"
+          *ngFor="let gallery of galleries; trackBy: trackGallery"
+        >
+          <div class="gallery-top">
+            <span
+              class="status"
+              [class.status-published]="gallery.isPublished"
+              [class.status-draft]="!gallery.isPublished"
+            >
+              {{ gallery.isPublished ? 'Published' : 'Unpublished' }}
+            </span>
+  
+            <span class="photo-count">
+              {{ gallery._count.photos }} photos
+            </span>
+          </div>
+  
+          <h3>{{ gallery.title }}</h3>
+  
+          <p class="gallery-description" *ngIf="gallery.description">
+            {{ gallery.description }}
+          </p>
+  
+          <p class="gallery-meta" *ngIf="gallery.location">
+            {{ gallery.location }}
+          </p>
+  
+          <p class="gallery-meta" *ngIf="gallery.eventDate">
+            Event date: {{ gallery.eventDate | date: 'mediumDate' }}
+          </p>
+  
+          <div class="gallery-footer">
+            <strong>{{ gallery.priceKes | number }} KES</strong>
+            <span>Added {{ gallery.createdAt | date: 'mediumDate' }}</span>
+          </div>
+        </article>
+      </div>
+  
+      <div class="load-more" *ngIf="galleriesHasMore">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="loadingGalleries"
+          (click)="loadGalleries()"
+        >
+          {{ loadingGalleries ? 'Loading…' : 'Load more galleries' }}
+        </button>
+      </div>
+    </section>
+  
+    <section class="content-section">
+      <div class="section-heading">
+        <div>
+          <h2>Recent posts</h2>
+          <p>Track engagement on your studio content.</p>
+        </div>
+      </div>
+  
+      <div *ngIf="postsError" class="error-panel" role="alert">
+        <p>{{ postsError }}</p>
+        <button type="button" class="text-button" (click)="retryPosts()">
+          Try again
+        </button>
+      </div>
+  
+      <div *ngIf="loadingPosts && posts.length === 0" class="loading-panel">
+        Loading posts…
+      </div>
+  
+      <div
+        *ngIf="!loadingPosts && !postsError && posts.length === 0"
+        class="empty-panel"
+      >
+        <h3>No posts yet</h3>
+        <p>Create a post to start building your studio's presence.</p>
+        <a routerLink="/create" class="inline-link">Create your first post</a>
+      </div>
+  
+      <div class="posts-list" *ngIf="posts.length > 0">
+        <article
+          class="post-card"
+          *ngFor="let post of posts; trackBy: trackPost"
+        >
+          <div class="post-heading">
+            <span class="post-type">{{ post.type }}</span>
+            <time>{{ post.createdAt | date: 'mediumDate' }}</time>
+          </div>
+  
+          <p class="post-caption">
+            {{ post.caption || 'No caption provided.' }}
+          </p>
+  
+          <p *ngIf="post.location" class="post-location">
+            {{ post.location }}
+          </p>
+  
+          <div class="engagement">
+            <span><strong>{{ post._count.likes | number }}</strong> likes</span>
+            <span><strong>{{ post._count.comments | number }}</strong> comments</span>
+            <span><strong>{{ post._count.saves | number }}</strong> saves</span>
+          </div>
+        </article>
+      </div>
+  
+      <div class="load-more" *ngIf="postsHasMore">
+        <button
+          type="button"
+          class="secondary-button"
+          [disabled]="loadingPosts"
+          (click)="loadPosts()"
+        >
+          {{ loadingPosts ? 'Loading…' : 'Load more posts' }}
+        </button>
+      </div>
+    </section>
+  </main>

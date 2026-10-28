@@ -1,0 +1,368 @@
+
+:host {
+    display: block;
+    min-width: 0;
+    color: #192f59;
+  }
+  
+  .dashboard {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 28px clamp(16px, 3vw, 36px) 48px;
+    box-sizing: border-box;
+  }
+  
+  .page-header,
+  .panel-heading,
+  .welcome-panel,
+  .profile-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  
+  .page-header {
+    margin-bottom: 26px;
+  }
+  
+  h1, h2, h3, p {
+    margin-top: 0;
+  }
+  
+  h1 {
+    margin-bottom: 8px;
+    font-size: clamp(26px, 3vw, 34px);
+    letter-spacing: -1px;
+  }
+  
+  h2 {
+    margin-bottom: 0;
+    font-size: 18px;
+  }
+  
+  h3 {
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  
+  p {
+    margin-bottom: 0;
+  }
+  
+  .eyebrow {
+    margin-bottom: 7px;
+    color: #71809a;
+    font-size: 10px;
+    font-weight: 750;
+    letter-spacing: 1.3px;
+  }
+  
+  .subtitle, .muted, .post-content > p {
+    color: #748096;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  
+  .primary-button, .secondary-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 15px;
+    border: 1px solid #dfe5ee;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 650;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  
+  .primary-button {
+    color: #fff;
+    background: #192f59;
+    border-color: #192f59;
+  }
+  
+  .primary-button:hover {
+    background: #263f70;
+  }
+  
+  .secondary-button {
+    color: #192f59;
+    background: #fff;
+  }
+  
+  .secondary-button:hover {
+    background: #f6f8fb;
+  }
+  
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  
+  .stat-card, .panel {
+    min-width: 0;
+    padding: 22px;
+    background: #fff;
+    border: 1px solid #e6eaf1;
+    border-radius: 12px;
+  }
+  
+  .stat-icon, .post-icon, .welcome-avatar, .empty-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    color: #304b7a;
+    background: #eef3fb;
+    border-radius: 10px;
+  }
+  
+  .stat-icon {
+    width: 36px;
+    height: 36px;
+    margin-bottom: 16px;
+    font-size: 19px;
+  }
+  
+  .stat-card p {
+    margin-bottom: 6px;
+    color: #748096;
+    font-size: 12px;
+  }
+  
+  .stat-card strong {
+    font-size: clamp(22px, 2.3vw, 29px);
+    letter-spacing: -0.8px;
+  }
+  
+  .welcome-panel {
+    justify-content: flex-start;
+    padding: 22px;
+    margin-bottom: 20px;
+    border: 1px solid #e6eaf1;
+    border-radius: 13px;
+    background: linear-gradient(110deg, #fff 60%, #f5f8fc);
+  }
+  
+  .welcome-avatar {
+    width: 54px;
+    height: 54px;
+    font-size: 22px;
+    font-weight: 750;
+  }
+  
+  .welcome-copy {
+    flex: 1;
+    min-width: 0;
+  }
+  
+  .welcome-copy h2 {
+    margin-bottom: 5px;
+    font-size: 20px;
+  }
+  
+  .welcome-copy > p:last-child {
+    color: #748096;
+    font-size: 13px;
+  }
+  
+  .profile-panel {
+    margin-bottom: 20px;
+  }
+  
+  .profile-panel > div {
+    min-width: 0;
+  }
+  
+  .profile-panel h2 {
+    margin-bottom: 8px;
+  }
+  
+  .panel-heading {
+    margin-bottom: 20px;
+  }
+  
+  .text-link {
+    color: #345b99;
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: none;
+  }
+  
+  .text-link:hover {
+    text-decoration: underline;
+  }
+  
+  .post-list {
+    display: flex;
+    flex-direction: column;
+  }
+  
+  .post-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 17px 0;
+    border-bottom: 1px solid #edf0f5;
+  }
+  
+  .post-item:first-child {
+    padding-top: 0;
+  }
+  
+  .post-item:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  
+  .post-icon {
+    width: 42px;
+    height: 42px;
+    font-size: 18px;
+  }
+  
+  .post-content {
+    flex: 1;
+    min-width: 0;
+  }
+  
+  .post-content h3 {
+    line-height: 1.5;
+  }
+  
+  .engagement {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 11px;
+    color: #697589;
+    font-size: 11px;
+  }
+  
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 12px;
+    text-align: center;
+  }
+  
+  .empty-icon {
+    width: 46px;
+    height: 46px;
+    font-size: 22px;
+  }
+  
+  .empty-state h3 {
+    margin-top: 12px;
+    font-size: 15px;
+  }
+  
+  .empty-state p {
+    max-width: 300px;
+    margin-bottom: 16px;
+    color: #748096;
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  
+  .load-more {
+    display: flex;
+    justify-content: center;
+    padding-top: 22px;
+  }
+  
+  .loading-panel, .error-panel, .inline-error {
+    padding: 14px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+  
+  .loading-panel {
+    color: #697589;
+    background: #f7f9fc;
+  }
+  
+  .error-panel, .inline-error {
+    color: #a42c36;
+    background: #fff2f2;
+  }
+  
+  .error-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  
+  .error-panel button, .inline-error button {
+    margin-left: 8px;
+    padding: 5px 8px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    color: inherit;
+    background: #fff;
+    cursor: pointer;
+  }
+  
+  button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  
+  @media (max-width: 760px) {
+    .stats-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  
+    .profile-panel {
+      align-items: flex-start;
+      flex-direction: column;
+    }
+  }
+  
+  @media (max-width: 560px) {
+    .dashboard {
+      padding: 20px 14px 32px;
+    }
+  
+    .page-header {
+      align-items: flex-start;
+    }
+  
+    .page-header .primary-button {
+      padding: 0 11px;
+    }
+  
+    .welcome-panel {
+      flex-wrap: wrap;
+      padding: 17px;
+    }
+  
+    .welcome-panel > .secondary-button {
+      width: 100%;
+    }
+  
+    .panel {
+      padding: 17px;
+    }
+  
+    .stats-grid {
+      gap: 10px;
+    }
+  
+    .stat-card {
+      padding: 15px;
+    }
+  }
+  

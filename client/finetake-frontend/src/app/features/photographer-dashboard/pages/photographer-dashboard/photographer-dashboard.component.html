@@ -1,0 +1,234 @@
+<p>photographer-dashboard works!</p>
+
+<main class="dashboard">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">PHOTOGRAPHER WORKSPACE</p>
+        <h1>Dashboard</h1>
+        <p class="subtitle">
+          Manage your photography business, content and galleries.
+        </p>
+      </div>
+  
+      <a routerLink="/create" class="primary-button">
+        <span aria-hidden="true">＋</span>
+        Create post
+      </a>
+    </header>
+  
+    @if (loadingOverview) {
+      <section class="loading-panel">Loading your dashboard…</section>
+    } @else if (overviewError) {
+      <section class="error-panel" role="alert">
+        {{ overviewError }}
+        <button type="button" (click)="loadOverview()">Retry</button>
+      </section>
+    } @else if (overview) {
+      <section class="welcome-panel">
+        <div class="welcome-avatar">
+          {{ overview.profile.displayName.charAt(0).toUpperCase() }}
+        </div>
+        <div class="welcome-copy">
+          <p class="eyebrow">WELCOME BACK</p>
+          <h2>{{ overview.profile.displayName }}</h2>
+          <p>
+            @if (overview.profile.location) {
+              {{ overview.profile.location }} ·
+            }
+            @if (overview.profile.verified) {
+              Verified photographer
+            } @else {
+              Photographer account
+            }
+          </p>
+        </div>
+        <a [routerLink]="['/creator', overview.profile.handle]" class="secondary-button">
+          View public profile
+        </a>
+      </section>
+  
+      <section class="stats-grid" aria-label="Account statistics">
+        <article class="stat-card">
+          <span class="stat-icon">▧</span>
+          <p>Total posts</p>
+          <strong>{{ overview.statistics.posts | number }}</strong>
+        </article>
+  
+        <article class="stat-card">
+          <span class="stat-icon">◎</span>
+          <p>Followers</p>
+          <strong>{{ overview.statistics.followers | number }}</strong>
+        </article>
+  
+        <article class="stat-card">
+          <span class="stat-icon">▤</span>
+          <p>Galleries</p>
+          <strong>{{ overview.statistics.galleries | number }}</strong>
+        </article>
+  
+        <article class="stat-card">
+          <span class="stat-icon">▣</span>
+          <p>Photos</p>
+          <strong>{{ overview.statistics.photos | number }}</strong>
+        </article>
+      </section>
+    }
+  
+    <section class="content-grid">
+      <article class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">YOUR COLLECTIONS</p>
+            <h2>Recent galleries</h2>
+          </div>
+          <a routerLink="/studio" class="text-link">Manage galleries</a>
+        </div>
+  
+        @if (loadingGalleries) {
+          <p class="muted">Loading galleries…</p>
+        } @else if (galleriesError) {
+          <div class="inline-error" role="alert">
+            {{ galleriesError }}
+            <button type="button" (click)="loadGalleries()">Retry</button>
+          </div>
+        } @else if (galleries.length === 0) {
+          <div class="empty-state">
+            <span class="empty-icon">▤</span>
+            <h3>No galleries yet</h3>
+            <p>Create your first gallery to organize your photography.</p>
+            <a routerLink="/studio" class="secondary-button">Open studio</a>
+          </div>
+        } @else {
+          <div class="list">
+            @for (gallery of galleries; track gallery.id) {
+              <div class="list-row">
+                <div class="row-icon">▤</div>
+                <div class="row-content">
+                  <h3>{{ gallery.title }}</h3>
+                  <p>
+                    {{ gallery._count.photos }} photos
+                    @if (gallery.location) {
+                      · {{ gallery.location }}
+                    }
+                  </p>
+                </div>
+                <span
+                  class="status"
+                  [class.status-live]="gallery.isPublished"
+                >
+                  {{ gallery.isPublished ? 'Published' : 'Draft' }}
+                </span>
+              </div>
+            }
+          </div>
+        }
+      </article>
+  
+      <article class="panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">YOUR CONTENT</p>
+            <h2>Recent posts</h2>
+          </div>
+          <a routerLink="/create" class="text-link">Create post</a>
+        </div>
+  
+        @if (loadingPosts) {
+          <p class="muted">Loading posts…</p>
+        } @else if (postsError) {
+          <div class="inline-error" role="alert">
+            {{ postsError }}
+            <button type="button" (click)="loadPosts()">Retry</button>
+          </div>
+        } @else if (posts.length === 0) {
+          <div class="empty-state">
+            <span class="empty-icon">▧</span>
+            <h3>No posts yet</h3>
+            <p>Share your photography with the Finetake community.</p>
+            <a routerLink="/create" class="secondary-button">Create a post</a>
+          </div>
+        } @else {
+          <div class="list">
+            @for (post of posts; track post.id) {
+              <div class="list-row post-row">
+                <div class="row-icon">▧</div>
+                <div class="row-content">
+                  <h3>{{ post.caption || 'Untitled post' }}</h3>
+                  <p>
+                    {{ post.createdAt | date:'mediumDate' }}
+                    · {{ post._count.likes }} likes
+                    · {{ post._count.comments }} comments
+                  </p>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </article>
+    </section>
+  
+    <section class="panel transactions-panel">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">PAYMENTS</p>
+          <h2>Recent transactions</h2>
+        </div>
+        <button type="button" class="text-link" (click)="loadTransactions()">
+          Refresh
+        </button>
+      </div>
+  
+      @if (loadingTransactions) {
+        <p class="muted">Loading transactions…</p>
+      } @else if (transactionsError) {
+        <div class="inline-error" role="alert">
+          {{ transactionsError }}
+          <button type="button" (click)="loadTransactions()">Retry</button>
+        </div>
+      } @else if (transactions.length === 0) {
+        <div class="empty-state compact">
+          <h3>No transactions yet</h3>
+          <p>Successful photo purchases will appear here when available.</p>
+        </div>
+      } @else {
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Transaction</th>
+                <th>Date</th>
+                <th>Gross amount</th>
+                <th>Platform fee</th>
+                <th>Your earnings</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (transaction of transactions; track transaction.id) {
+                <tr>
+                  <td class="transaction-id">
+                    {{ transaction.id.slice(0, 8) }}…
+                  </td>
+                  <td>{{ transaction.createdAt | date:'mediumDate' }}</td>
+                  <td>KSh {{ transaction.amountKes | number:'1.0-2' }}</td>
+                  <td>KSh {{ transaction.platformFeeKes | number:'1.0-2' }}</td>
+                  <td class="earnings">
+                    KSh {{ transaction.creatorEarningKes | number:'1.0-2' }}
+                  </td>
+                  <td>
+                    <span
+                      class="status"
+                      [class.status-live]="transaction.status === 'SUCCESS'"
+                    >
+                      {{ transaction.status }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </main>
+  

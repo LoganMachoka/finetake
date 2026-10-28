@@ -1,6 +1,10 @@
 import { Routes } from '@angular/router';
 import { authGuard, creatorGuard } from './core/guards';
 import { DmInboxComponent } from './features/messages/dm-inbox.component';
+import { photographerGuard } from './features/photographer-dashboard/photographer-dashboard.guard';
+import { editorGuard } from './features/editor-dashboard/pages/editor-dashboard/editor-dashboard.guard';
+import { studioDashboardGuard } from './features/studio-dashboard/pages/studio-dashboard/studio-dashboard.guard';
+import { adminDashboardGuard } from './features/admin-dashboard/admin-dashboard.guard';
 
 export const routes: Routes = [
   { path: 'login', loadComponent: () => import('./features/auth/auth.page').then((m) => m.AuthPage), data: { mode: 'login' } },
@@ -38,6 +42,40 @@ export const routes: Routes = [
           import('./features/notifications/notification-list.component').then(
             (m) => m.NotificationListComponent,
           ),
+      },
+
+      {
+        path: 'photographer/dashboard',
+        canActivate: [authGuard, photographerGuard],
+        loadComponent: () =>
+          import(
+            './features/photographer-dashboard/pages/photographer-dashboard/photographer-dashboard.component'
+          ).then((m) => m.PhotographerDashboardComponent),
+      },
+
+      {
+        path: 'editor/dashboard',
+        canActivate: [authGuard, editorGuard],
+        loadComponent: () =>
+          import(
+            './features/editor-dashboard/pages/editor-dashboard/editor-dashboard.component'
+          ).then((m) => m.EditorDashboardComponent),
+      },
+      {
+        path: 'studio/dashboard',
+        canActivate: [authGuard, studioDashboardGuard],
+        loadComponent: () =>
+          import(
+            './features/studio-dashboard/pages/studio-dashboard/studio-dashboard.component'
+          ).then((m) => m.StudioDashboardComponent),
+      },
+      {
+        path: 'admin/dashboard',
+        canActivate: [authGuard, adminDashboardGuard],
+        loadComponent: () =>
+          import(
+            './features/admin-dashboard/pages/admin-dashboard/admin-dashboard.component'
+          ).then((m) => m.AdminDashboardComponent),
       },
     ],
   },

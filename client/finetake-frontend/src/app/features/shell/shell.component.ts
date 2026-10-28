@@ -37,15 +37,70 @@ export class ShellComponent {
       { path: '/discover', label: 'Discover', icon: 'explore' },
       { path: '/notifications', label: 'Notifications', icon: 'notifications' },
       { path: '/my-photos', label: 'My photos', icon: 'image' },
-
       { path: '/messages', label: 'Messages', icon: 'chat' },
-
       { path: '/saved', label: 'Saved', icon: 'bookmark' },
       { path: '/stories', label: 'Stories', icon: 'auto_stories' },
     ];
-    return this.auth.isCreator()
-      ? [...base, { path: '/studio', label: 'Studio', icon: 'camera' }]
-      : base;
+  
+    const role = this.auth.user()?.role;
+  
+    if (role === 'PHOTOGRAPHER') {
+      return [
+        ...base,
+        {
+          path: '/photographer/dashboard',
+          label: 'Dashboard',
+          icon: 'dashboard',
+        },
+        { path: '/studio', label: 'Studio', icon: 'camera' },
+      ];
+    }
+    if (role === 'EDITOR') {
+      return [
+        ...base,
+        {
+          path: '/editor/dashboard',
+          label: 'Dashboard',
+          icon: 'dashboard',
+        },
+      ];
+    }
+  
+    // if (role === 'STUDIO') {
+    //   return [
+    //     ...base,
+    //     { path: '/studio', label: 'Studio', icon: 'camera' },
+    //   ];
+    // }
+
+    if (role === 'STUDIO') {
+      return [
+        ...base,
+        {
+          path: '/studio/dashboard',
+          label: 'Dashboard',
+          icon: 'dashboard',
+        },
+        {
+          path: '/studio',
+          label: 'Studio',
+          icon: 'camera',
+        },
+      ];
+    }
+
+    if (role === 'SUPER_ADMIN') {
+      return [
+        ...base,
+        {
+          path: '/admin/dashboard',
+          label: 'Admin Dashboard',
+          icon: 'dashboard',
+        },
+      ];
+    }
+  
+    return base;
   }
 
   mobileNav() {
