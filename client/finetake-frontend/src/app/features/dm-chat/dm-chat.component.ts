@@ -12,6 +12,7 @@ import {
   ChangeDetectorRef,
   ViewChild,
   ElementRef,
+  HostBinding,
   HostListener,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -21,6 +22,7 @@ import { MessageAttachment, Conversation, ConversationMessage } from '../../core
 import { ConversationsService } from '../../core/services/conversations.service';
 import { DmSocketService } from '../../core/services/dm-socket.service';
 import { TimeAgoPipe } from '../../shared/ui';
+import { AuthService } from '../../core/services/auth.service';
 
 interface AttachmentUI {
   file: File;
@@ -47,10 +49,18 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
   @Input() participantId?: string;
   @Input() conversationId?: string;
   @Output() close = new EventEmitter<void>();
+  @Input() displayMode: 'popup' | 'panel' = 'popup';
 
   @ViewChild('messagesContainer')
   private messagesContainer?: ElementRef<HTMLDivElement>;
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
+  @ViewChild('editInput') private editInput?: ElementRef<HTMLTextAreaElement>;
+
+  /** In panel mode the host element must fill its parent so h-full resolves. */
+  @HostBinding('class.dm-host-panel')
+  get isPanelMode(): boolean {
+    return this.displayMode === 'panel';
+  }
 
   conversation?: Conversation;
   messages: ConversationMessage[] = [];
@@ -58,7 +68,9 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
 
   participantName = '';
   participantImage = '';
-  myId = '';
+  get myId(): string {
+    return String(this.auth.user()?.id ?? '');
+  }
 
   /** Component-lifetime subscriptions */
   private sub = new Subscription();
@@ -70,7 +82,6 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
   typingUsers: string[] = [];
   showNewMessageButton = false;
   currentUserId: string | null = null;
-  menuOpen: Record<string, boolean> = {};
 
   showDeleteModal = false;
   messageToDelete: ConversationMessage | null = null;
@@ -85,15 +96,16 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
 
   activeEmojiPicker: string | null = null;
 
-  maxMessageLength = 120; // read more / read less threshold
+  maxMessageLength = 50; // read more / read less threshold
   expandedMessages: Record<string, boolean> = {};
 
-  // emojis: string[] = EMOJIS;
+  openMenuId: string | null = null;
 
   constructor(
     private convos: ConversationsService,
     private socket: DmSocketService,
-    private cdr: ChangeDetectorRef
+    private cdr: ChangeDetectorRef,
+    private auth: AuthService
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -107,9 +119,6 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnInit(): void {
-    this.myId = localStorage.getItem('userId') ?? '';
-    if (!this.myId) console.error('[DmChat] userId missing from localStorage');
-
     try {
       this.socket.connect();
     } catch (e) {
@@ -173,14 +182,12 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   private setupParticipantInfo(convo: Conversation): void {
-    const other = convo.participants.find(
-      (p) => p.id.toString() !== this.myId.toString()
-    );
-
+    const other = convo.participants.find((p) => String(p.id) !== this.myId);
+  
     this.participantName = other?.name || (other ? 'Unknown User' : 'User');
     this.participantImage =
       other?.profileImage || 'https://via.placeholder.com/40';
-
+  
     this.cdr.markForCheck();
   }
 
@@ -201,12 +208,12 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
     this.convoSub.add(
       this.socket.onMessage().subscribe((msg) => {
         if (!this.conversation) return;
-        if (msg.conversationId.toString() !== this.conversation.id.toString()) return;
+        if (String(msg.conversationId) !== String(this.conversation.id)) return;
 
         // Already have it (HTTP response or earlier broadcast)
         if (this.messages.some((m) => m.id === msg.id)) return;
         // My own messages are reconciled by the HTTP response
-        if (msg.senderId.toString() === this.myId) return;
+        if (this.isMyMessage(msg)) return;
 
         const wasNearBottom = this.isNearBottom();
         this.messages = [...this.messages, msg];
@@ -220,8 +227,8 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
     this.convoSub.add(
       this.socket.onTyping().subscribe((event) => {
         if (!this.conversation) return;
-        if (event.conversationId.toString() !== this.conversation.id.toString()) return;
-        if (event.userId.toString() === this.myId) return;
+        if (String(event.conversationId) !== String(this.conversation.id)) return;
+        if (String(event.userId) === this.myId) return;
 
         this.typingUsers = event.typing
           ? [...new Set([...this.typingUsers, event.userId])]
@@ -269,6 +276,14 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
     this.cdr.markForCheck();
   }
 
+  isImageType(type?: string): boolean {
+    return (type ?? '').toLowerCase().startsWith('image');
+  }
+
+  isVideoType(type?: string): boolean {
+    return (type ?? '').toLowerCase().startsWith('video');
+  }
+
   openFilePreview(attachment: MessageAttachment): void {
     this.previewFile = {
       url: attachment.url,
@@ -299,6 +314,9 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
     const convoId = this.conversation.id;
     const content = this.newMessage.trim();
     const files = this.selectedAttachments.map((a) => a.file);
+    const previewUrls = this.selectedAttachments
+      .map((a) => a.previewUrl)
+      .filter((u): u is string => !!u);
 
     const tempMsg: ConversationMessage = {
       id: 'temp-' + Date.now(),
@@ -314,8 +332,7 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
       senderId: this.myId,
       sender: {
         id: this.myId,
-        name: 'You',
-        profileImage: localStorage.getItem('profileImage') || undefined,
+        name: this.auth.user()?.displayName ?? 'You',
       },
     };
 
@@ -334,14 +351,20 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
         })
         .subscribe({
           next: (saved) => {
-            this.messages = this.messages.map((m) =>
-              m.id === tempMsg.id ? saved : m
-            );
+            // The socket broadcast can beat the HTTP response; avoid duplicates.
+            const alreadyThere = this.messages.some((m) => m.id === saved.id);
+            this.messages = alreadyThere
+              ? this.messages.filter((m) => m.id !== tempMsg.id)
+              : this.messages.map((m) => (m.id === tempMsg.id ? saved : m));
+            previewUrls.forEach((u) => URL.revokeObjectURL(u));
             this.cdr.markForCheck();
           },
           error: (err) => {
             console.error('[DmChat] sendMessage error', err);
             this.messages = this.messages.filter((m) => m.id !== tempMsg.id);
+            previewUrls.forEach((u) => URL.revokeObjectURL(u));
+            // Don't silently lose the user's text
+            if (!this.newMessage) this.newMessage = content;
             this.cdr.markForCheck();
           },
         })
@@ -349,6 +372,14 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
 
     this.isTyping = false;
     this.socket.sendTyping(convoId, false);
+  }
+
+  /** Enter sends, Shift+Enter inserts a newline. */
+  onEnter(event: Event): void {
+    const e = event as KeyboardEvent;
+    if (e.shiftKey || e.isComposing) return;
+    e.preventDefault();
+    this.sendMessage();
   }
 
   onInputChange(): void {
@@ -385,40 +416,31 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   // ---------------------------------------------------------------------------
-  // Message actions
+  // Message helpers & actions
   // ---------------------------------------------------------------------------
 
+  trackById(_: number, m: ConversationMessage): string {
+    return m.id;
+  }
+
+  /** Single source of truth for "is this mine" (left/right side + edit/delete). */
   isMyMessage(m: ConversationMessage): boolean {
-    return m.senderId.toString() === this.myId;
+    if (!this.myId) return false;
+    return String(m.senderId ?? m.sender?.id ?? '') === this.myId;
   }
 
-  toggleMenu(id: string): void {
-    this.menuOpen[id] = !this.menuOpen[id];
-    this.cdr.markForCheck();
-  }
-
-  closeAllMenus(): void {
-    this.menuOpen = {};
-    this.cdr.markForCheck();
-  }
-
-  isMenuOpen(id: string): boolean {
-    return !!this.menuOpen[id];
-  }
-
-  closeMenu(id?: string): void {
-    if (id) this.menuOpen[id] = false;
-    else this.menuOpen = {};
-    this.cdr.markForCheck();
+  /** Optimistic message that hasn't been saved by the server yet. */
+  isPending(m: ConversationMessage): boolean {
+    return String(m.id).startsWith('temp-');
   }
 
   openEditModal(message: ConversationMessage): void {
-    if (!this.isMyMessage(message)) return;
-    this.closeAllMenus();
+    if (!this.isMyMessage(message) || this.isPending(message)) return;
     this.editedMessage = message.content;
     this.editingMessageId = message.id;
     this.showEditModal = true;
     this.cdr.markForCheck();
+    setTimeout(() => this.editInput?.nativeElement.focus(), 0);
   }
 
   cancelEdit(): void {
@@ -449,8 +471,7 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   openDeleteModal(message: ConversationMessage): void {
-    if (!this.isMyMessage(message)) return;
-    this.closeAllMenus();
+    if (!this.isMyMessage(message) || this.isPending(message)) return;
     this.messageToDelete = message;
     this.showDeleteModal = true;
     this.cdr.markForCheck();
@@ -484,14 +505,6 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
 
   cancelReply(): void {
     this.replyingTo = null;
-  }
-
-  @HostListener('document:click', ['$event'])
-  onDocumentClick(event: Event): void {
-    const target = event.target as HTMLElement;
-    if (!target.closest('.dm-menu, .dm-menu-btn')) {
-      this.closeAllMenus();
-    }
   }
 
   // ---------------------------------------------------------------------------
@@ -528,5 +541,20 @@ export class DmChatComponent implements OnInit, OnChanges, OnDestroy {
   toggleEmojiPicker(target = 'input'): void {
     this.activeEmojiPicker = this.activeEmojiPicker === target ? null : target;
     this.cdr.markForCheck();
+  }
+
+  toggleMessageMenu(messageId: string, event: Event): void {
+    event.stopPropagation();
+    this.openMenuId = this.openMenuId === messageId ? null : messageId;
+    this.cdr.markForCheck();
+  }
+  
+  /** Closes the 3-dot menu when clicking anywhere else. */
+  @HostListener('document:click')
+  closeMessageMenu(): void {
+    if (this.openMenuId !== null) {
+      this.openMenuId = null;
+      this.cdr.markForCheck();
+    }
   }
 }

@@ -1,37 +1,69 @@
-<p>photographer-dashboard works!</p>
+<p class="sr-only">photographer-dashboard works!</p>
 
-<main class="dashboard">
-    <header class="page-header">
-      <div>
-        <p class="eyebrow">PHOTOGRAPHER WORKSPACE</p>
-        <h1>Dashboard</h1>
-        <p class="subtitle">
+<div class="mx-auto grid max-w-7xl gap-6 text-sm lg:grid-cols-[1fr_320px]">
+
+  <!-- ==================== CENTER COLUMN ==================== -->
+  <section class="min-w-0">
+
+    <!-- Page header -->
+    <header class="flex items-start justify-between gap-4 pt-6 pb-2">
+      <div class="min-w-0">
+        <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+          PHOTOGRAPHER WORKSPACE
+        </p>
+        <h1 class="mt-1 font-display text-2xl font-bold text-ink">
+          Dashboard
+        </h1>
+        <p class="mt-1 text-xs text-mist">
           Manage your photography business, content and galleries.
         </p>
       </div>
-  
-      <a routerLink="/create" class="primary-button">
+
+      <a routerLink="/create" class="btn-gold shrink-0 px-4 py-2 text-xs">
         <span aria-hidden="true">＋</span>
         Create post
       </a>
     </header>
-  
+
+    <!-- Overview -->
     @if (loadingOverview) {
-      <section class="loading-panel">Loading your dashboard…</section>
+      <div class="card mt-4 h-40 animate-pulse bg-white/60"></div>
+      <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+      </div>
     } @else if (overviewError) {
-      <section class="error-panel" role="alert">
-        {{ overviewError }}
-        <button type="button" (click)="loadOverview()">Retry</button>
-      </section>
+      <div class="card mt-4 bg-white p-4" role="alert">
+        <p class="text-xs text-ink/80">{{ overviewError }}</p>
+        <button
+          type="button"
+          (click)="loadOverview()"
+          class="btn-dark mt-3 px-3 py-1.5 text-[0.65rem]"
+        >
+          Retry
+        </button>
+      </div>
     } @else if (overview) {
-      <section class="welcome-panel">
-        <div class="welcome-avatar">
+
+      <!-- Welcome card -->
+      <section class="card mt-4 flex flex-wrap items-center gap-4 bg-white p-4">
+        <div
+          class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gold/20 font-display text-lg font-bold text-gold-dark"
+          aria-hidden="true"
+        >
           {{ overview.profile.displayName.charAt(0).toUpperCase() }}
         </div>
-        <div class="welcome-copy">
-          <p class="eyebrow">WELCOME BACK</p>
-          <h2>{{ overview.profile.displayName }}</h2>
-          <p>
+
+        <div class="min-w-0 flex-1">
+          <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+            WELCOME BACK
+          </p>
+          <h2 class="mt-0.5 font-display text-base font-bold text-ink">
+            <span class="truncate">{{ overview.profile.displayName }}</span>
+          </h2>
+          <p class="text-[0.7rem] text-mist">
             @if (overview.profile.location) {
               {{ overview.profile.location }} ·
             }
@@ -42,183 +74,304 @@
             }
           </p>
         </div>
-        <a [routerLink]="['/creator', overview.profile.handle]" class="secondary-button">
+
+        <a
+          [routerLink]="['/creator', overview.profile.handle]"
+          class="btn-dark shrink-0 px-3 py-1.5 text-[0.65rem]"
+        >
           View public profile
         </a>
       </section>
-  
-      <section class="stats-grid" aria-label="Account statistics">
-        <article class="stat-card">
-          <span class="stat-icon">▧</span>
-          <p>Total posts</p>
-          <strong>{{ overview.statistics.posts | number }}</strong>
+
+      <!-- Stats grid -->
+      <section
+        class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4"
+        aria-label="Account statistics"
+      >
+        <article class="card bg-white p-4">
+          <span class="text-lg text-gold" aria-hidden="true">▧</span>
+          <p class="mt-2 text-[0.7rem] text-mist">Total posts</p>
+          <strong class="font-display text-lg font-bold text-ink">
+            {{ overview.statistics.posts | number }}
+          </strong>
         </article>
-  
-        <article class="stat-card">
-          <span class="stat-icon">◎</span>
-          <p>Followers</p>
-          <strong>{{ overview.statistics.followers | number }}</strong>
+
+        <article class="card bg-white p-4">
+          <span class="text-lg text-gold" aria-hidden="true">◎</span>
+          <p class="mt-2 text-[0.7rem] text-mist">Followers</p>
+          <strong class="font-display text-lg font-bold text-ink">
+            {{ overview.statistics.followers | number }}
+          </strong>
         </article>
-  
-        <article class="stat-card">
-          <span class="stat-icon">▤</span>
-          <p>Galleries</p>
-          <strong>{{ overview.statistics.galleries | number }}</strong>
+
+        <article class="card bg-white p-4">
+          <span class="text-lg text-gold" aria-hidden="true">▤</span>
+          <p class="mt-2 text-[0.7rem] text-mist">Galleries</p>
+          <strong class="font-display text-lg font-bold text-ink">
+            {{ overview.statistics.galleries | number }}
+          </strong>
         </article>
-  
-        <article class="stat-card">
-          <span class="stat-icon">▣</span>
-          <p>Photos</p>
-          <strong>{{ overview.statistics.photos | number }}</strong>
+
+        <article class="card bg-white p-4">
+          <span class="text-lg text-gold" aria-hidden="true">▣</span>
+          <p class="mt-2 text-[0.7rem] text-mist">Photos</p>
+          <strong class="font-display text-lg font-bold text-ink">
+            {{ overview.statistics.photos | number }}
+          </strong>
         </article>
       </section>
     }
-  
-    <section class="content-grid">
-      <article class="panel">
-        <div class="panel-heading">
+
+    <!-- Galleries + Posts grid -->
+    <section class="mt-6 grid gap-4 md:grid-cols-2">
+
+      <!-- Recent galleries -->
+      <article class="card bg-white p-4">
+        <div class="mb-3 flex items-center justify-between">
           <div>
-            <p class="eyebrow">YOUR COLLECTIONS</p>
-            <h2>Recent galleries</h2>
+            <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+              YOUR COLLECTIONS
+            </p>
+            <h2 class="mt-0.5 font-display text-base font-bold text-ink">
+              Recent galleries
+            </h2>
           </div>
-          <a routerLink="/studio" class="text-link">Manage galleries</a>
+          <a
+            routerLink="/studio"
+            class="text-[0.7rem] font-semibold text-gold-dark hover:underline"
+          >
+            Manage galleries
+          </a>
         </div>
-  
+
         @if (loadingGalleries) {
-          <p class="muted">Loading galleries…</p>
+          <div class="h-16 animate-pulse rounded-lg bg-ink/5"></div>
+          <div class="mt-2 h-16 animate-pulse rounded-lg bg-ink/5"></div>
         } @else if (galleriesError) {
-          <div class="inline-error" role="alert">
-            {{ galleriesError }}
-            <button type="button" (click)="loadGalleries()">Retry</button>
+          <div class="rounded-lg bg-ink/5 p-3" role="alert">
+            <p class="text-xs text-ink/80">{{ galleriesError }}</p>
+            <button
+              type="button"
+              (click)="loadGalleries()"
+              class="btn-dark mt-2 px-3 py-1.5 text-[0.65rem]"
+            >
+              Retry
+            </button>
           </div>
         } @else if (galleries.length === 0) {
-          <div class="empty-state">
-            <span class="empty-icon">▤</span>
-            <h3>No galleries yet</h3>
-            <p>Create your first gallery to organize your photography.</p>
-            <a routerLink="/studio" class="secondary-button">Open studio</a>
+          <div class="py-6 text-center">
+            <span class="text-2xl text-gold" aria-hidden="true">▤</span>
+            <h3 class="mt-2 font-display text-sm font-bold text-ink">
+              No galleries yet
+            </h3>
+            <p class="mt-1 text-[0.7rem] text-mist">
+              Create your first gallery to organize your photography.
+            </p>
+            <a
+              routerLink="/studio"
+              class="btn-gold mt-4 inline-block px-4 py-1.5 text-[0.65rem]"
+            >
+              Open studio
+            </a>
           </div>
         } @else {
-          <div class="list">
+          <ul class="space-y-2">
             @for (gallery of galleries; track gallery.id) {
-              <div class="list-row">
-                <div class="row-icon">▤</div>
-                <div class="row-content">
-                  <h3>{{ gallery.title }}</h3>
-                  <p>
+              <li class="flex items-center gap-3 rounded-lg p-2 hover:bg-ink/5">
+                <div
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold/20 text-sm text-gold-dark"
+                  aria-hidden="true"
+                >
+                  ▤
+                </div>
+
+                <div class="min-w-0 flex-1">
+                  <h3 class="truncate text-xs font-semibold text-ink">
+                    {{ gallery.title }}
+                  </h3>
+                  <p class="text-[0.65rem] text-mist">
                     {{ gallery._count.photos }} photos
                     @if (gallery.location) {
                       · {{ gallery.location }}
                     }
                   </p>
                 </div>
+
                 <span
-                  class="status"
-                  [class.status-live]="gallery.isPublished"
+                  class="shrink-0 rounded-full px-2 py-0.5 text-[0.6rem] font-semibold"
+                  [class]="
+                    gallery.isPublished
+                      ? 'bg-gold/20 text-gold-dark'
+                      : 'bg-ink/5 text-ink/60'
+                  "
                 >
                   {{ gallery.isPublished ? 'Published' : 'Draft' }}
                 </span>
-              </div>
+              </li>
             }
-          </div>
+          </ul>
         }
       </article>
-  
-      <article class="panel">
-        <div class="panel-heading">
+
+      <!-- Recent posts -->
+      <article class="card bg-white p-4">
+        <div class="mb-3 flex items-center justify-between">
           <div>
-            <p class="eyebrow">YOUR CONTENT</p>
-            <h2>Recent posts</h2>
+            <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+              YOUR CONTENT
+            </p>
+            <h2 class="mt-0.5 font-display text-base font-bold text-ink">
+              Recent posts
+            </h2>
           </div>
-          <a routerLink="/create" class="text-link">Create post</a>
+          <a
+            routerLink="/create"
+            class="text-[0.7rem] font-semibold text-gold-dark hover:underline"
+          >
+            Create post
+          </a>
         </div>
-  
+
         @if (loadingPosts) {
-          <p class="muted">Loading posts…</p>
+          <div class="h-16 animate-pulse rounded-lg bg-ink/5"></div>
+          <div class="mt-2 h-16 animate-pulse rounded-lg bg-ink/5"></div>
         } @else if (postsError) {
-          <div class="inline-error" role="alert">
-            {{ postsError }}
-            <button type="button" (click)="loadPosts()">Retry</button>
+          <div class="rounded-lg bg-ink/5 p-3" role="alert">
+            <p class="text-xs text-ink/80">{{ postsError }}</p>
+            <button
+              type="button"
+              (click)="loadPosts()"
+              class="btn-dark mt-2 px-3 py-1.5 text-[0.65rem]"
+            >
+              Retry
+            </button>
           </div>
         } @else if (posts.length === 0) {
-          <div class="empty-state">
-            <span class="empty-icon">▧</span>
-            <h3>No posts yet</h3>
-            <p>Share your photography with the Finetake community.</p>
-            <a routerLink="/create" class="secondary-button">Create a post</a>
+          <div class="py-6 text-center">
+            <span class="text-2xl text-gold" aria-hidden="true">▧</span>
+            <h3 class="mt-2 font-display text-sm font-bold text-ink">
+              No posts yet
+            </h3>
+            <p class="mt-1 text-[0.7rem] text-mist">
+              Share your photography with the Finetake community.
+            </p>
+            <a
+              routerLink="/create"
+              class="btn-gold mt-4 inline-block px-4 py-1.5 text-[0.65rem]"
+            >
+              Create a post
+            </a>
           </div>
         } @else {
-          <div class="list">
+          <ul class="space-y-2">
             @for (post of posts; track post.id) {
-              <div class="list-row post-row">
-                <div class="row-icon">▧</div>
-                <div class="row-content">
-                  <h3>{{ post.caption || 'Untitled post' }}</h3>
-                  <p>
+              <li class="flex items-start gap-3 rounded-lg p-2 hover:bg-ink/5">
+                <div
+                  class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gold/20 text-sm text-gold-dark"
+                  aria-hidden="true"
+                >
+                  ▧
+                </div>
+
+                <div class="min-w-0 flex-1">
+                  <h3 class="truncate text-xs font-semibold text-ink">
+                    {{ post.caption || 'Untitled post' }}
+                  </h3>
+                  <p class="text-[0.65rem] text-mist">
                     {{ post.createdAt | date:'mediumDate' }}
                     · {{ post._count.likes }} likes
                     · {{ post._count.comments }} comments
                   </p>
                 </div>
-              </div>
+              </li>
             }
-          </div>
+          </ul>
         }
       </article>
     </section>
-  
-    <section class="panel transactions-panel">
-      <div class="panel-heading">
+
+    <!-- Recent transactions -->
+    <section class="card mt-6 bg-white p-4">
+      <div class="mb-3 flex items-center justify-between">
         <div>
-          <p class="eyebrow">PAYMENTS</p>
-          <h2>Recent transactions</h2>
+          <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+            PAYMENTS
+          </p>
+          <h2 class="mt-0.5 font-display text-base font-bold text-ink">
+            Recent transactions
+          </h2>
         </div>
-        <button type="button" class="text-link" (click)="loadTransactions()">
+        <button
+          type="button"
+          class="text-[0.7rem] font-semibold text-gold-dark hover:underline disabled:opacity-50"
+          [disabled]="loadingTransactions"
+          (click)="loadTransactions()"
+        >
           Refresh
         </button>
       </div>
-  
+
       @if (loadingTransactions) {
-        <p class="muted">Loading transactions…</p>
+        <div class="h-20 animate-pulse rounded-lg bg-ink/5"></div>
       } @else if (transactionsError) {
-        <div class="inline-error" role="alert">
-          {{ transactionsError }}
-          <button type="button" (click)="loadTransactions()">Retry</button>
+        <div class="rounded-lg bg-ink/5 p-3" role="alert">
+          <p class="text-xs text-ink/80">{{ transactionsError }}</p>
+          <button
+            type="button"
+            (click)="loadTransactions()"
+            class="btn-dark mt-2 px-3 py-1.5 text-[0.65rem]"
+          >
+            Retry
+          </button>
         </div>
       } @else if (transactions.length === 0) {
-        <div class="empty-state compact">
-          <h3>No transactions yet</h3>
-          <p>Successful photo purchases will appear here when available.</p>
+        <div class="py-6 text-center">
+          <h3 class="font-display text-sm font-bold text-ink">
+            No transactions yet
+          </h3>
+          <p class="mt-1 text-[0.7rem] text-mist">
+            Successful photo purchases will appear here when available.
+          </p>
         </div>
       } @else {
-        <div class="table-scroll">
-          <table>
-            <thead>
+        <div class="-mx-4 overflow-x-auto px-4">
+          <table class="w-full min-w-[640px] text-left text-xs">
+            <thead class="text-[0.65rem] uppercase tracking-wide text-mist">
               <tr>
-                <th>Transaction</th>
-                <th>Date</th>
-                <th>Gross amount</th>
-                <th>Platform fee</th>
-                <th>Your earnings</th>
-                <th>Status</th>
+                <th class="py-2 pr-3 font-semibold">Transaction</th>
+                <th class="py-2 pr-3 font-semibold">Date</th>
+                <th class="py-2 pr-3 font-semibold">Gross amount</th>
+                <th class="py-2 pr-3 font-semibold">Platform fee</th>
+                <th class="py-2 pr-3 font-semibold">Your earnings</th>
+                <th class="py-2 font-semibold">Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody class="divide-y divide-ink/5">
               @for (transaction of transactions; track transaction.id) {
-                <tr>
-                  <td class="transaction-id">
+                <tr class="text-ink/80">
+                  <td class="py-2.5 pr-3 font-mono text-[0.65rem] text-mist">
                     {{ transaction.id.slice(0, 8) }}…
                   </td>
-                  <td>{{ transaction.createdAt | date:'mediumDate' }}</td>
-                  <td>KSh {{ transaction.amountKes | number:'1.0-2' }}</td>
-                  <td>KSh {{ transaction.platformFeeKes | number:'1.0-2' }}</td>
-                  <td class="earnings">
+                  <td class="py-2.5 pr-3">
+                    {{ transaction.createdAt | date:'mediumDate' }}
+                  </td>
+                  <td class="py-2.5 pr-3">
+                    KSh {{ transaction.amountKes | number:'1.0-2' }}
+                  </td>
+                  <td class="py-2.5 pr-3">
+                    KSh {{ transaction.platformFeeKes | number:'1.0-2' }}
+                  </td>
+                  <td class="py-2.5 pr-3 font-semibold text-ink">
                     KSh {{ transaction.creatorEarningKes | number:'1.0-2' }}
                   </td>
-                  <td>
+                  <td class="py-2.5">
                     <span
-                      class="status"
-                      [class.status-live]="transaction.status === 'SUCCESS'"
+                      class="rounded-full px-2 py-0.5 text-[0.6rem] font-semibold"
+                      [class]="
+                        transaction.status === 'SUCCESS'
+                          ? 'bg-gold/20 text-gold-dark'
+                          : 'bg-ink/5 text-ink/60'
+                      "
                     >
                       {{ transaction.status }}
                     </span>
@@ -230,5 +383,106 @@
         </div>
       }
     </section>
-  </main>
-  
+  </section>
+
+  <!-- ==================== RIGHT RAIL ==================== -->
+  <aside class="hidden lg:block">
+    <div class="sticky top-20 space-y-4 pt-6">
+
+      <!-- Quick actions -->
+      <div class="card bg-white p-4">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="font-display text-sm font-bold text-ink">
+            Quick actions
+          </h2>
+        </div>
+
+        <ul class="space-y-2 text-xs">
+          <li>
+            <a
+              routerLink="/create"
+              class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink/80 hover:bg-ink/5"
+            >
+              <span class="text-gold" aria-hidden="true">＋</span>
+              <span>Create a new post</span>
+            </a>
+          </li>
+          <li>
+            <a
+              routerLink="/studio"
+              class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink/80 hover:bg-ink/5"
+            >
+              <span class="text-gold" aria-hidden="true">▤</span>
+              <span>Manage galleries</span>
+            </a>
+          </li>
+          @if (overview) {
+            <li>
+              <a
+                [routerLink]="['/creator', overview.profile.handle]"
+                class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink/80 hover:bg-ink/5"
+              >
+                <span class="text-gold" aria-hidden="true">▧</span>
+                <span>View public profile</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </div>
+
+      <!-- Performance snapshot -->
+      @if (overview) {
+        <div class="card bg-white p-4">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="font-display text-sm font-bold text-ink">
+              Performance
+            </h2>
+          </div>
+
+          <ul class="space-y-3 text-xs">
+            <li class="flex items-center justify-between">
+              <span class="text-mist">Total posts</span>
+              <span class="font-semibold text-ink">
+                {{ overview.statistics.posts | number }}
+              </span>
+            </li>
+            <li class="flex items-center justify-between">
+              <span class="text-mist">Followers</span>
+              <span class="font-semibold text-ink">
+                {{ overview.statistics.followers | number }}
+              </span>
+            </li>
+            <li class="flex items-center justify-between">
+              <span class="text-mist">Galleries</span>
+              <span class="font-semibold text-ink">
+                {{ overview.statistics.galleries | number }}
+              </span>
+            </li>
+            <li class="flex items-center justify-between">
+              <span class="text-mist">Photos</span>
+              <span class="font-semibold text-ink">
+                {{ overview.statistics.photos | number }}
+              </span>
+            </li>
+          </ul>
+        </div>
+      }
+
+      <!-- Campaign card -->
+      <div class="card bg-gradient-to-br from-gold/20 to-gold/5 p-4">
+        <h3 class="font-display text-xs font-bold text-ink">
+          #FinetakeStories
+        </h3>
+        <p class="mt-1 text-[0.65rem] text-ink/70">
+          Share your graduation, campus, or studio moments.
+        </p>
+        <a
+          routerLink="/create"
+          class="btn-gold mt-3 inline-block px-4 py-1.5 text-[0.65rem]"
+        >
+          Share your story
+        </a>
+      </div>
+    </div>
+  </aside>
+</div>

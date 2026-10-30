@@ -1,8 +1,8 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { io, Socket } from 'socket.io-client';
 import { Observable, Subject } from 'rxjs';
-import { environment } from '../../../environments/environment';
 import { ConversationMessage, DmSocketSendPayload, DmTypingEvent } from '../models/models';
+import { environment } from '../../../environments/environment';
 
 
 @Injectable({ providedIn: 'root' })

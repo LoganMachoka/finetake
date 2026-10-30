@@ -31,8 +31,10 @@ import {
   CreatePostDto,
   FeedQueryDto,
   UpdateCommentDto,
+  UpdatePostDto,
 } from "./dto/posts.dto";
 import { PostsService } from "./posts.service";
+import { MAX_IMAGES_PER_POST } from "./posts.constants";
 
 const MAX_POST_IMAGES = 10;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
@@ -135,6 +137,17 @@ export class PostsController {
     }
     return this.posts.create(me.id, dto, files);
   }
+
+  @Patch(':id')
+@UseInterceptors(FilesInterceptor('files', MAX_IMAGES_PER_POST))
+update(
+  @Param('id', ParseUUIDPipe) id: string,
+  @Body() dto: UpdatePostDto,
+  @UploadedFiles() files: Express.Multer.File[] = [],
+  @CurrentUser() user: AuthUser,
+) {
+  return this.posts.update(id, user.id, dto, files);
+}
 
   @Delete("posts/:id")
   @HttpCode(204)

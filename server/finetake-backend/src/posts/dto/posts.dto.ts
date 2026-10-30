@@ -5,6 +5,8 @@ import {
 } from '@nestjs/swagger';
 import { PostCta } from '@prisma/client';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsEnum,
   IsIn,
   IsOptional,
@@ -14,6 +16,9 @@ import {
   MaxLength,
 } from 'class-validator';
 import { CursorPageDto } from '../../common/dto/pagination.dto';
+import { Transform } from 'class-transformer';
+import { toArray } from 'rxjs';
+import { MAX_IMAGES_PER_POST } from '../posts.constants';
 
 export const SECTIONS = [
   'FOR_YOU',
@@ -99,4 +104,65 @@ export class UpdateCommentDto {
   @IsString()
   @Length(1, 1000)
   body: string;
+}
+
+
+export class UpdatePostDto {
+  @ApiPropertyOptional({
+    description: 'Updated caption displayed with the post',
+    maxLength: 2200,
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 2200)
+  caption?: string;
+
+  @ApiPropertyOptional({
+    description: 'Updated shoot or event location',
+    maxLength: 120,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  location?: string;
+
+  @ApiPropertyOptional({
+    enum: PostCta,
+    description: 'Updated call to action shown on the post',
+  })
+  @IsOptional()
+  @IsEnum(PostCta)
+  cta?: PostCta;
+
+  @ApiPropertyOptional({
+    description:
+      'Published gallery id; required when cta is VIEW_GALLERY/BUY_PHOTO',
+    format: 'uuid',
+  })
+  @IsOptional()
+  @IsUUID()
+  galleryId?: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    description:
+      'Media (asset) ids to replace in place. The i-th uploaded file replaces the i-th id.',
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @ArrayMaxSize(MAX_IMAGES_PER_POST)
+  @IsUUID('all', { each: true })
+  replaceMediaIds?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    description: 'Media (asset) ids to remove from the post.',
+  })
+  @IsOptional()
+  @Transform(toArray)
+  @IsArray()
+  @ArrayMaxSize(MAX_IMAGES_PER_POST)
+  @IsUUID('all', { each: true })
+  removeMediaIds?: string[];
 }

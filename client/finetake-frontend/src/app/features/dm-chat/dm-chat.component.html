@@ -1,4 +1,11 @@
 <style>
+  /* Panel mode: host must have a definite height so the inner h-full resolves */
+  :host(.dm-host-panel) {
+    display: block;
+    height: 100%;
+    min-height: 0;
+  }
+
   .font-syne {
     font-family: "Syne", sans-serif;
   }
@@ -34,27 +41,7 @@
       opacity: 1;
     }
   }
-  @keyframes bounce1 {
-    0%,
-    80%,
-    100% {
-      transform: translateY(0);
-    }
-    40% {
-      transform: translateY(-6px);
-    }
-  }
-  @keyframes bounce2 {
-    0%,
-    80%,
-    100% {
-      transform: translateY(0);
-    }
-    40% {
-      transform: translateY(-6px);
-    }
-  }
-  @keyframes bounce3 {
+  @keyframes bounce {
     0%,
     80%,
     100% {
@@ -76,32 +63,24 @@
   }
 
   .dot1 {
-    animation: bounce1 1.2s ease infinite;
+    animation: bounce 1.2s ease infinite;
   }
   .dot2 {
-    animation: bounce2 1.2s ease 0.15s infinite;
+    animation: bounce 1.2s ease 0.15s infinite;
   }
   .dot3 {
-    animation: bounce3 1.2s ease 0.3s infinite;
+    animation: bounce 1.2s ease 0.3s infinite;
   }
 
-  .msg-scroll::-webkit-scrollbar {
-    width: 3px;
-  }
-  .msg-scroll::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  .msg-scroll::-webkit-scrollbar-thumb {
-    background: rgba(0, 0, 0, 0.1);
-    border-radius: 99px;
-  }
-
+  .msg-scroll::-webkit-scrollbar,
   .emoji-scroll::-webkit-scrollbar {
     width: 3px;
   }
+  .msg-scroll::-webkit-scrollbar-track,
   .emoji-scroll::-webkit-scrollbar-track {
     background: transparent;
   }
+  .msg-scroll::-webkit-scrollbar-thumb,
   .emoji-scroll::-webkit-scrollbar-thumb {
     background: rgba(0, 0, 0, 0.1);
     border-radius: 99px;
@@ -118,6 +97,7 @@
 
 <!-- ░░ MOBILE BACKDROP ░░ -->
 <div
+  *ngIf="displayMode === 'popup'"
   class="fixed inset-0 bg-ink/40 backdrop-blur-sm z-[9998] sm:hidden transition-opacity duration-300"
   [class.opacity-0]="!isChatVisible"
   [class.opacity-100]="isChatVisible"
@@ -127,15 +107,18 @@
 
 <!-- ░░ CHAT PANEL ░░ -->
 <div
-  class="font-dm fixed z-[9999] transition-all duration-300 ease-out bottom-0 left-0 right-0 sm:bottom-5 sm:right-5 sm:left-auto sm:w-[400px] flex flex-col bg-white rounded-t-2xl sm:rounded-2xl shadow-xl ring-1 ring-ink/10 overflow-hidden h-[88vh] sm:h-[560px]"
-  [class.translate-y-full]="!isChatVisible"
-  [class.translate-y-0]="isChatVisible"
-  [class.anim-slide-up]="isChatVisible"
+  class="font-dm flex flex-col bg-white overflow-hidden"
+  [ngClass]="
+    displayMode === 'popup'
+      ? 'fixed z-[9999] transition-all duration-300 ease-out bottom-0 left-0 right-0 sm:bottom-5 sm:right-5 sm:left-auto sm:w-[400px] shadow-xl ring-1 ring-ink/10 h-[88dvh] sm:h-[560px] rounded-t-2xl sm:rounded-2xl'
+      : 'relative w-full h-full min-h-0 rounded-none'
+  "
+  [class.translate-y-full]="displayMode === 'popup' && !isChatVisible"
+  [class.translate-y-0]="displayMode === 'popup' && isChatVisible"
+  [class.anim-slide-up]="displayMode === 'popup' && isChatVisible"
   (click)="$event.stopPropagation()"
 >
-  <!-- ══════════════════════════════
-         HEADER
-         ══════════════════════════════ -->
+  <!-- ══════════ HEADER ══════════ -->
   <div
     class="relative flex-shrink-0 flex items-center justify-between px-4 py-3.5 border-b border-ink/10 bg-white"
   >
@@ -145,7 +128,6 @@
     ></div>
 
     <div class="flex items-center gap-3 mt-1 sm:mt-0">
-      <!-- Avatar -->
       <div class="relative flex-shrink-0">
         <img
           [src]="participantImage"
@@ -156,7 +138,6 @@
           class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-emerald-400 ring-2 ring-white rounded-full"
         ></span>
       </div>
-      <!-- Name + status -->
       <div>
         <p
           class="font-display text-sm font-bold text-ink tracking-tight leading-tight"
@@ -167,8 +148,8 @@
       </div>
     </div>
 
-    <!-- Close -->
     <button
+      *ngIf="displayMode === 'popup'"
       (click)="close.emit(); isChatVisible = false"
       class="w-8 h-8 flex items-center justify-center rounded-full text-mist hover:text-ink hover:bg-ink/5 transition-colors"
       aria-label="Close chat"
@@ -179,7 +160,7 @@
 
   <!-- ── Meta bar ── -->
   <div
-    class="flex-shrink-0 flex items-center justify-between px-4 py-2 bg-ink/[0.02] border-b border-ink/10 text-[0.7rem] text-mist"
+    class="flex-shrink-0 flex items-center px-4 py-2 bg-ink/[0.02] border-b border-ink/10 text-[0.7rem] text-mist"
   >
     <div class="flex items-center gap-1.5">
       <span class="material-icons" style="font-size: 13px"
@@ -190,23 +171,17 @@
         {{ messages.length === 1 ? "message" : "messages" }}</span
       >
     </div>
-    <div class="flex items-center gap-1">
-      <span class="material-icons" style="font-size: 13px">lock</span>
-      <span>End-to-end encrypted</span>
-    </div>
   </div>
 
-  <!-- ══════════════════════════════
-         MESSAGES AREA
-         ══════════════════════════════ -->
+  <!-- ══════════ MESSAGES AREA ══════════ -->
   <div
     #messagesContainer
-    class="msg-scroll flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3 bg-ink/[0.02]"
+    class="msg-scroll relative flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 flex flex-col gap-3 bg-ink/[0.02]"
   >
     <!-- Empty state -->
     <div
       *ngIf="messages.length === 0"
-      class="flex flex-col items-center justify-center flex-1 h-full text-center gap-3 py-12"
+      class="flex flex-col items-center justify-center flex-1 text-center gap-3 py-12"
     >
       <div
         class="w-16 h-16 rounded-2xl bg-white ring-1 ring-ink/10 flex items-center justify-center"
@@ -225,110 +200,120 @@
       </div>
     </div>
 
-    <!-- Message bubbles -->
+    <!-- Message row: mine → right, theirs → left -->
     <div
-      *ngFor="let msg of messages"
-      class="flex flex-col"
-      [class.items-end]="msg.senderId.toString() === myId"
-      [class.items-start]="msg.senderId.toString() !== myId"
+      *ngFor="let msg of messages; trackBy: trackById"
+      class="flex w-full shrink-0 items-end gap-1.5"
+      [class.justify-end]="isMyMessage(msg)"
+      [class.justify-start]="!isMyMessage(msg)"
     >
-      <div class="relative max-w-[78%]">
+      <!-- ═══ 3-DOT MENU (own, saved messages only) ═══ -->
+      <div
+        *ngIf="isMyMessage(msg) && !isPending(msg)"
+        class="relative flex shrink-0 items-center mb-1"
+      >
+        <button
+          type="button"
+          (click)="toggleMessageMenu(msg.id, $event)"
+          class="w-7 h-7 flex items-center justify-center rounded-full text-mist opacity-70 hover:opacity-100 hover:bg-ink/5 hover:text-ink transition"
+          [attr.aria-expanded]="openMenuId === msg.id"
+          aria-label="Message options"
+        >
+          <span class="material-icons" style="font-size: 18px"
+            >more_vert</span
+          >
+        </button>
+
+        <!-- Dropdown -->
+        <div
+          *ngIf="openMenuId === msg.id"
+          class="anim-scale-in absolute right-0 bottom-9 z-30 w-36 bg-white ring-1 ring-ink/10 rounded-xl shadow-xl overflow-hidden py-1"
+          (click)="$event.stopPropagation()"
+        >
+          <button
+            type="button"
+            (click)="openEditModal(msg); openMenuId = null"
+            class="w-full flex items-center gap-2 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-ink/5 transition-colors"
+          >
+            <span class="material-icons text-mist" style="font-size: 15px"
+              >edit</span
+            >
+            Edit
+          </button>
+          <button
+            type="button"
+            (click)="openDeleteModal(msg); openMenuId = null"
+            class="w-full flex items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
+          >
+            <span class="material-icons" style="font-size: 15px">delete</span>
+            Delete
+          </button>
+        </div>
+      </div>
+
+      <div
+        class="flex flex-col min-w-0 max-w-[78%]"
+        [class.items-end]="isMyMessage(msg)"
+        [class.items-start]="!isMyMessage(msg)"
+      >
         <!-- Bubble -->
         <div
-          class="px-3.5 py-2.5 rounded-2xl text-[13px] leading-relaxed transition-shadow duration-150"
+          class="px-3.5 py-2.5 rounded-2xl text-[13px] leading-relaxed transition-opacity duration-150"
+          [class.opacity-70]="isPending(msg)"
           [ngClass]="
-            msg.senderId.toString() === myId
-              ? 'bg-ink text-white rounded-br-sm'
-              : 'bg-white text-ink ring-1 ring-ink/10 rounded-bl-sm'
+            isMyMessage(msg)
+              ? 'bg-ink text-white rounded-br-sm shadow-md'
+              : 'bg-white text-ink ring-1 ring-ink/15 rounded-bl-sm shadow-sm'
           "
         >
-          <!-- Content -->
-          <div class="relative break-words">
+          <div *ngIf="msg.content" class="break-words whitespace-pre-wrap">
             {{ getMessageDisplay(msg.content, msg.id) }}
 
-            <!-- Timestamp inside my bubble -->
             <span
-              *ngIf="msg.senderId.toString() === myId"
-              class="text-[0.6rem] opacity-50 ml-2 align-bottom"
+              *ngIf="isMyMessage(msg)"
+              class="text-[0.6rem] opacity-50 ml-2 align-bottom whitespace-nowrap"
             >
-              {{ msg.createdAt | timeAgo }}
+              {{ isPending(msg) ? "Sending…" : (msg.createdAt | timeAgo) }}
             </span>
-
-            <!-- 3-dot menu (own messages) -->
-            <div *ngIf="isMyMessage(msg)" class="absolute -top-2.5 -right-2.5">
-              <button
-                (click)="toggleMenu(msg.id); $event.stopPropagation()"
-                class="dm-menu-btn w-6 h-6 flex items-center justify-center rounded-full bg-white ring-1 ring-ink/10 hover:bg-ink/5 transition-colors"
-                title="Options"
-              >
-                <span class="material-icons text-mist" style="font-size: 13px"
-                  >more_vert</span
-                >
-              </button>
-
-              <!-- Dropdown -->
-              <div
-                *ngIf="isMenuOpen(msg.id)"
-                class="dm-menu anim-scale-in absolute right-0 top-7 bg-white shadow-xl rounded-xl py-1 min-w-[120px] z-10 ring-1 ring-ink/10 overflow-hidden"
-              >
-                <button
-                  (click)="openEditModal(msg); closeMenu(msg.id)"
-                  class="flex items-center gap-2 w-full px-3.5 py-2.5 text-xs text-ink hover:bg-ink/5 transition-colors"
-                >
-                  <span class="material-icons text-mist" style="font-size: 14px"
-                    >edit</span
-                  >Edit
-                </button>
-                <button
-                  (click)="openDeleteModal(msg); closeMenu(msg.id)"
-                  class="flex items-center gap-2 w-full px-3.5 py-2.5 text-xs text-red-600 hover:bg-red-50 transition-colors"
-                >
-                  <span
-                    class="material-icons text-red-400"
-                    style="font-size: 14px"
-                    >delete</span
-                  >Delete
-                </button>
-              </div>
-            </div>
           </div>
 
           <!-- Read more toggle -->
           <button
+            type="button"
             *ngIf="shouldShowReadMore(msg.content)"
             (click)="toggleReadMore(msg.id)"
             class="text-[0.65rem] mt-1 font-semibold block"
-            [ngClass]="
-              msg.senderId.toString() === myId ? 'text-white/60' : 'text-gold'
-            "
+            [ngClass]="isMyMessage(msg) ? 'text-white/60' : 'text-gold'"
           >
             {{ expandedMessages[msg.id] ? "Read less" : "Read more" }}
           </button>
 
           <!-- Attachments -->
           <ng-container *ngIf="msg.attachments?.length">
-            <div class="mt-2 flex flex-col gap-1.5">
+            <div class="flex flex-col gap-1.5" [class.mt-2]="!!msg.content">
               <ng-container *ngFor="let att of msg.attachments">
                 <div
-                  *ngIf="att.type.startsWith('image')"
+                  *ngIf="isImageType(att.type)"
                   class="relative rounded-xl overflow-hidden"
                 >
                   <img
                     [src]="att.url"
+                    [alt]="att.name"
                     class="rounded-xl max-h-48 w-full object-cover cursor-zoom-in hover:opacity-95 transition-opacity"
                     (click)="openFilePreview(att)"
                   />
                   <div
-                    *ngIf="att.progress !== undefined && att.progress < 100"
+                    *ngIf="$any(att).progress !== undefined && $any(att).progress < 100"
                     class="absolute inset-0 bg-ink/50 flex items-center justify-center rounded-xl"
                   >
                     <span class="text-white text-xs font-bold"
-                      >{{ att.progress }}%</span
+                      >{{ $any(att).progress }}%</span
                     >
                   </div>
                 </div>
+
                 <div
-                  *ngIf="att.type.startsWith('video')"
+                  *ngIf="isVideoType(att.type)"
                   class="relative rounded-xl overflow-hidden"
                 >
                   <video
@@ -338,11 +323,9 @@
                     preload="metadata"
                   ></video>
                 </div>
+
                 <div
-                  *ngIf="
-                    !att.type.startsWith('image') &&
-                    !att.type.startsWith('video')
-                  "
+                  *ngIf="!isImageType(att.type) && !isVideoType(att.type)"
                   class="flex items-center gap-2 p-2.5 rounded-lg bg-ink/10 ring-1 ring-ink/10"
                 >
                   <span class="material-icons" style="font-size: 16px"
@@ -351,6 +334,7 @@
                   <a
                     [href]="att.url"
                     target="_blank"
+                    rel="noopener"
                     class="text-xs underline underline-offset-2 truncate flex-1"
                     >{{ att.name }}</a
                   >
@@ -362,12 +346,13 @@
 
         <!-- Received message meta -->
         <div
-          *ngIf="msg.senderId.toString() !== myId"
+          *ngIf="!isMyMessage(msg)"
           class="flex items-center gap-1.5 mt-1.5 ml-1 text-[0.65rem] text-mist"
         >
           <img
             *ngIf="msg.sender?.profileImage"
             [src]="msg.sender?.profileImage"
+            alt=""
             class="w-3.5 h-3.5 rounded-full object-cover ring-1 ring-ink/10"
           />
           <span>{{ msg.sender?.name || "Unknown" }}</span>
@@ -378,7 +363,7 @@
     </div>
 
     <!-- Typing indicator -->
-    <div *ngIf="typingUsers.length" class="flex items-center gap-2">
+    <div *ngIf="typingUsers.length" class="flex shrink-0 items-center gap-2">
       <div
         class="flex items-center gap-1 px-3.5 py-2.5 bg-white ring-1 ring-ink/10 rounded-2xl rounded-bl-sm"
       >
@@ -392,9 +377,19 @@
     </div>
   </div>
 
-  <!-- ══════════════════════════════
-         COMPOSER
-         ══════════════════════════════ -->
+  <!-- New-message pill -->
+  <div class="relative flex-shrink-0 h-0">
+    <button
+      *ngIf="showNewMessageButton"
+      type="button"
+      (click)="jumpToBottom()"
+      class="anim-fade-in absolute -top-10 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-full bg-ink text-white text-[0.7rem] font-semibold shadow-lg"
+    >
+      New messages ↓
+    </button>
+  </div>
+
+  <!-- ══════════ COMPOSER (always pinned at the bottom) ══════════ -->
   <div class="flex-shrink-0 border-t border-ink/10 bg-white px-3 pb-3 pt-2.5">
     <!-- Attachment previews -->
     <div
@@ -408,6 +403,7 @@
         <img
           *ngIf="att.type === 'IMAGE'"
           [src]="att.previewUrl"
+          alt=""
           class="h-14 w-14 object-cover rounded-lg ring-1 ring-ink/10"
         />
         <video
@@ -424,8 +420,10 @@
           >
         </div>
         <button
+          type="button"
           (click)="removeAttachment(i)"
           class="absolute -top-1.5 -right-1.5 w-5 h-5 flex items-center justify-center bg-red-500 text-white rounded-full text-[0.6rem] font-bold hover:bg-red-600 transition-colors"
+          aria-label="Remove attachment"
         >
           ✕
         </button>
@@ -433,7 +431,7 @@
     </div>
 
     <!-- Input row -->
-    <div class="flex items-center gap-2 relative">
+    <div class="flex items-end gap-2 relative">
       <input
         #fileInput
         type="file"
@@ -443,34 +441,36 @@
         accept="image/*,video/*,.pdf,.doc,.docx,.txt"
       />
 
-      <!-- Attach -->
       <button
+        type="button"
         (click)="fileInput.click()"
-        class="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full bg-ink/5 hover:bg-ink/10 text-mist transition-colors"
+        class="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-ink/5 hover:bg-ink/10 text-mist transition-colors"
+        aria-label="Attach file"
       >
         <span class="material-icons" style="font-size: 19px">attach_file</span>
       </button>
 
-      <!-- Emoji trigger -->
       <button
+        type="button"
         (click)="toggleEmojiPicker('input')"
-        class="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full bg-ink/5 hover:bg-gold/10 hover:text-gold text-mist transition-colors"
+        class="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full bg-ink/5 hover:bg-gold/10 hover:text-gold text-mist transition-colors"
+        aria-label="Emoji"
       >
         <span class="material-icons" style="font-size: 19px">mood</span>
       </button>
 
-      <!-- Textarea + emoji picker -->
-      <div class="flex-1 relative">
+      <div class="flex-1 min-w-0 relative">
         <textarea
           [(ngModel)]="newMessage"
           (input)="onInputChange()"
+          (keydown.enter)="onEnter($event)"
           rows="1"
           placeholder="Write a message…"
-          class="w-full px-3.5 py-2.5 border border-ink/10 rounded-xl text-[13px] bg-ink/[0.02] focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-gold/20 focus:border-gold/50 resize-none transition-all duration-150 placeholder:text-mist"
+          class="block w-full px-3.5 py-2.5 border border-ink/10 rounded-xl text-[13px] bg-ink/[0.02] focus:bg-white focus:outline-none focus:ring-[3px] focus:ring-gold/20 focus:border-gold/50 resize-none transition-all duration-150 placeholder:text-mist"
           style="min-height: 40px; max-height: 110px; overflow-y: auto"
         ></textarea>
 
-        <!-- Emoji picker -->
+        <!-- Emoji picker (list is commented out in the TS: `emojis` is not defined) -->
         <div
           *ngIf="activeEmojiPicker === 'input'"
           class="anim-scale-in absolute bottom-12 left-0 w-72 bg-white ring-1 ring-ink/10 rounded-2xl shadow-xl z-50 overflow-hidden"
@@ -480,31 +480,35 @@
           >
             <span class="text-xs font-semibold text-ink">Emoji</span>
             <button
+              type="button"
               (click)="toggleEmojiPicker('input')"
               class="w-6 h-6 flex items-center justify-center rounded-full text-mist hover:bg-ink/5 transition-colors"
+              aria-label="Close emoji picker"
             >
               <span class="material-icons" style="font-size: 14px">close</span>
             </button>
           </div>
-          <!-- <div
-            class="emoji-scroll grid grid-cols-8 gap-px p-2 max-h-52 overflow-y-auto"
-          >
+          <!--
+          <div class="emoji-scroll grid grid-cols-8 gap-px p-2 max-h-52 overflow-y-auto">
             <button
+              type="button"
               *ngFor="let emoji of emojis"
               (click)="addEmoji(emoji)"
               class="p-1.5 hover:bg-ink/5 rounded-lg transition-colors text-lg hover:scale-110 transform active:scale-95"
             >
               {{ emoji }}
             </button>
-          </div> -->
+          </div>
+          -->
         </div>
       </div>
 
-      <!-- Send -->
       <button
+        type="button"
         (click)="sendMessage()"
         [disabled]="!newMessage.trim() && selectedAttachments.length === 0"
-        class="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full btn-dark disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150"
+        class="w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-full btn-dark disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150"
+        aria-label="Send message"
       >
         <span class="material-icons" style="font-size: 17px">send</span>
       </button>
@@ -512,9 +516,7 @@
   </div>
 </div>
 
-<!-- ══════════════════════════════════════
-       DELETE MODAL
-       ══════════════════════════════════════ -->
+<!-- ══════════ DELETE MODAL ══════════ -->
 <div
   *ngIf="showDeleteModal"
   class="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center p-0 sm:p-4 anim-fade-in bg-ink/55 backdrop-blur-sm"
@@ -543,12 +545,14 @@
       </div>
       <div class="flex gap-3 w-full">
         <button
+          type="button"
           (click)="cancelDelete()"
           class="btn-ghost flex-1 py-2.5 text-xs font-semibold font-display rounded-full"
         >
           Cancel
         </button>
         <button
+          type="button"
           (click)="confirmDelete()"
           class="flex-1 py-2.5 text-xs font-semibold font-display text-white bg-red-600 hover:bg-red-700 rounded-full transition-all"
         >
@@ -559,9 +563,7 @@
   </div>
 </div>
 
-<!-- ══════════════════════════════════════
-       EDIT MODAL
-       ══════════════════════════════════════ -->
+<!-- ══════════ EDIT MODAL ══════════ -->
 <div
   *ngIf="showEditModal"
   class="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center p-0 sm:p-4 anim-fade-in bg-ink/55 backdrop-blur-sm"
@@ -586,21 +588,23 @@
 
     <div class="p-5 flex flex-col gap-4">
       <textarea
+        #editInput
         [(ngModel)]="editedMessage"
         rows="4"
         class="w-full border border-ink/10 rounded-xl px-4 py-3 text-[13px] text-ink bg-ink/[0.02] focus:bg-white focus:ring-[3px] focus:ring-gold/20 focus:border-gold/50 focus:outline-none resize-none transition-all placeholder:text-mist"
         placeholder="Edit your message…"
-        autofocus
       ></textarea>
 
       <div class="flex gap-3 justify-end">
         <button
+          type="button"
           (click)="cancelEdit()"
           class="btn-ghost px-5 py-2.5 text-xs font-semibold font-display rounded-full"
         >
           Cancel
         </button>
         <button
+          type="button"
           (click)="saveEdit()"
           [disabled]="!editedMessage.trim()"
           class="btn-dark px-5 py-2.5 text-xs font-semibold font-display rounded-full disabled:opacity-40 disabled:cursor-not-allowed"
@@ -610,4 +614,35 @@
       </div>
     </div>
   </div>
+</div>
+
+<!-- ══════════ FILE PREVIEW ══════════ -->
+<div
+  *ngIf="previewFile"
+  class="fixed inset-0 z-[99999] flex items-center justify-center p-4 anim-fade-in bg-ink/80 backdrop-blur-sm"
+  (click)="closeFilePreview()"
+>
+  <button
+    type="button"
+    (click)="closeFilePreview()"
+    class="absolute top-4 right-4 w-10 h-10 flex items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition-colors"
+    aria-label="Close preview"
+  >
+    <span class="material-icons">close</span>
+  </button>
+  <img
+    *ngIf="isImageType(previewFile.type)"
+    [src]="previewFile.url"
+    [alt]="previewFile.name"
+    class="max-h-full max-w-full rounded-xl object-contain"
+    (click)="$event.stopPropagation()"
+  />
+  <video
+    *ngIf="isVideoType(previewFile.type)"
+    [src]="previewFile.url"
+    controls
+    autoplay
+    class="max-h-full max-w-full rounded-xl"
+    (click)="$event.stopPropagation()"
+  ></video>
 </div>

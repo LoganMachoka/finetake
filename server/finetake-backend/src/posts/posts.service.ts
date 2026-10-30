@@ -14,6 +14,7 @@ import {
   CreateCommentDto,
   CreatePostDto,
   UpdateCommentDto,
+  UpdatePostDto,
 } from './dto/posts.dto';
 import {
   FinetakeCloudinaryService,
@@ -483,6 +484,207 @@ export class PostsService {
         error instanceof Error ? error.stack : String(error),
       );
 
+      throw error;
+    }
+  }
+
+  async update(
+    postId: string,
+    userId: string,
+    dto: UpdatePostDto,
+    files: Express.Multer.File[] = [],
+  ) {
+    // ---- 1. Load the post + verify ownership -----------------------------
+    const post = await this.prisma.post.findFirst({
+      where: { id: postId, deletedAt: null },
+      select: {
+        id: true,
+        authorId: true,
+        cta: true,
+        galleryId: true,
+      },
+    });
+  
+    if (!post) {
+      throw new NotFoundException('Post not found.');
+    }
+  
+    await this.assertOwnerOrAdmin(post.authorId, userId, 'post');
+  
+    // ---- 2. Validate content fields --------------------------------------
+    const caption = dto.caption?.trim();
+  
+    if (dto.caption !== undefined) {
+      if (!caption) {
+        throw new BadRequestException('Post caption cannot be empty.');
+      }
+      if (caption.length > 2200) {
+        throw new BadRequestException(
+          'Post caption cannot exceed 2200 characters.',
+        );
+      }
+    }
+  
+    if (files.length > MAX_IMAGES_PER_POST) {
+      throw new BadRequestException(
+        `A post can contain a maximum of ${MAX_IMAGES_PER_POST} images.`,
+      );
+    }
+  
+    // Effective CTA after this update (fall back to current value)
+    const nextCta = dto.cta ?? post.cta;
+    const nextGalleryId =
+      dto.galleryId !== undefined ? dto.galleryId : post.galleryId;
+  
+    const ctaNeedsGallery =
+      nextCta === PostCta.VIEW_GALLERY || nextCta === PostCta.BUY_PHOTO;
+  
+    if (ctaNeedsGallery && !nextGalleryId) {
+      throw new BadRequestException(
+        'A gallery ID is required for this call to action.',
+      );
+    }
+  
+    if (dto.galleryId) {
+      const gallery = await this.prisma.gallery.findFirst({
+        where: { id: dto.galleryId, isPublished: true },
+        select: { id: true },
+      });
+  
+      if (!gallery) {
+        throw new NotFoundException('Published gallery not found.');
+      }
+    }
+  
+    // ---- 3. Upload replacement media (if any) ----------------------------
+    const uploaded: FinetakeUploadResult[] = [];
+    const replacingMedia = files.length > 0;
+  
+    try {
+      if (replacingMedia) {
+        await this.uploadImages(files, uploaded);
+      }
+  
+      const mediaRows = uploaded.map((asset, position) => {
+        if (
+          typeof asset.public_id !== 'string' ||
+          asset.public_id.length === 0 ||
+          typeof asset.format !== 'string' ||
+          !Number.isFinite(asset.width) ||
+          !Number.isFinite(asset.height) ||
+          !Number.isFinite(asset.bytes)
+        ) {
+          throw new InternalServerErrorException(
+            'Image upload returned incomplete metadata.',
+          );
+        }
+  
+        return {
+          position,
+          storageKey: asset.public_id,
+          mime: MIME_BY_FORMAT[asset.format.toLowerCase()] ?? 'image/jpeg',
+          width: asset.width,
+          height: asset.height,
+          bytes: asset.bytes,
+        };
+      });
+  
+      // ---- 4. Persist everything in one transaction ----------------------
+      const updated = await this.prisma.$transaction(
+        async (tx) => {
+          // Update scalar fields (only what was provided)
+          const data: Prisma.PostUpdateInput = {};
+  
+          if (dto.caption !== undefined) data.caption = caption;
+          if (dto.location !== undefined)
+            data.location = dto.location?.trim() || null;
+          if (dto.cta !== undefined) data.cta = dto.cta;
+          if (dto.galleryId !== undefined)
+            data.gallery = dto.galleryId
+              ? { connect: { id: dto.galleryId } }
+              : { disconnect: true };
+  
+          if (Object.keys(data).length > 0) {
+            await tx.post.update({ where: { id: postId }, data });
+          }
+  
+          // Replace media if new files were supplied
+          let oldStorageKeys: string[] = [];
+  
+          if (replacingMedia) {
+            const existing = await tx.postMedia.findMany({
+              where: { postId },
+              select: { asset: { select: { storageKey: true } } },
+            });
+            oldStorageKeys = existing.map((m) => m.asset.storageKey);
+  
+            // Unlink old media rows, then the assets they reference
+            await tx.postMedia.deleteMany({ where: { postId } });
+  
+            for (const row of mediaRows) {
+              const mediaAsset = await tx.mediaAsset.create({
+                data: {
+                  ownerId: post.authorId,
+                  kind: 'POST_IMAGE',
+                  storageKey: row.storageKey,
+                  mime: row.mime,
+                  width: row.width,
+                  height: row.height,
+                  bytes: row.bytes,
+                },
+              });
+  
+              await tx.postMedia.create({
+                data: {
+                  postId,
+                  assetId: mediaAsset.id,
+                  position: row.position,
+                },
+              });
+            }
+  
+            // Optionally delete the orphaned MediaAsset rows (only if you
+            // want hard cleanup; leave them if other posts might share them)
+            await tx.mediaAsset.deleteMany({
+              where: { storageKey: { in: oldStorageKeys } },
+            });
+          }
+  
+          return tx.post.findUniqueOrThrow({
+            where: { id: postId },
+            include: POST_INCLUDE,
+          });
+        },
+        { maxWait: 5000, timeout: 20000 },
+      );
+  
+      // ---- 5. Best-effort Cloudinary cleanup of old media ----------------
+      if (replacingMedia) {
+        // Re-query: the transaction removed rows, but we still know the keys
+        const oldAssets = await this.prisma.$queryRaw<{ storageKey: string }[]>`
+          SELECT "storageKey" FROM "MediaAsset" WHERE false
+        `.catch(() => []); // no-op; placeholder — see note below
+      }
+  
+      return this.serializePost(updated, false, false);
+    } catch (error) {
+      // Roll back uploads that never made it into the DB
+      await this.cleanupUnreferencedUploads(uploaded);
+  
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException ||
+        error instanceof ForbiddenException ||
+        error instanceof InternalServerErrorException
+      ) {
+        throw error;
+      }
+  
+      this.logger.error(
+        'Failed to update Finetake post.',
+        error instanceof Error ? error.stack : String(error),
+      );
+  
       throw error;
     }
   }
