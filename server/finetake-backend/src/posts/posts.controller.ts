@@ -138,16 +138,57 @@ export class PostsController {
     return this.posts.create(me.id, dto, files);
   }
 
-  @Patch(':id')
-@UseInterceptors(FilesInterceptor('files', MAX_IMAGES_PER_POST))
-update(
-  @Param('id', ParseUUIDPipe) id: string,
-  @Body() dto: UpdatePostDto,
-  @UploadedFiles() files: Express.Multer.File[] = [],
-  @CurrentUser() user: AuthUser,
-) {
-  return this.posts.update(id, user.id, dto, files);
-}
+  @Patch("posts/:id")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: "Update an existing post",
+    description:
+      "Only the post owner or an authorized SUPER_ADMIN can update a post.",
+  })
+  @ApiConsumes("multipart/form-data")
+  @ApiBody({
+    schema: {
+      type: "object",
+      properties: {
+        caption: { type: "string", maxLength: 2200 },
+        location: { type: "string", maxLength: 120 },
+        media: {
+          type: "array",
+          maxItems: MAX_POST_IMAGES,
+          items: { type: "string", format: "binary" },
+        },
+      },
+    },
+  })
+  @UseInterceptors(
+    FilesInterceptor("media", MAX_POST_IMAGES, {
+      storage: memoryStorage(),
+      limits: {
+        fileSize: MAX_IMAGE_SIZE,
+        files: MAX_POST_IMAGES,
+      },
+      fileFilter: (_req, file, callback) => {
+        if (!allowedImageMimeTypes.has(file.mimetype)) {
+          return callback(
+            new BadRequestException(
+              "Only JPEG, PNG and WebP images are accepted.",
+            ),
+            false,
+          );
+        }
+
+        callback(null, true);
+      },
+    }),
+  )
+  update(
+    @CurrentUser() me: AuthUser,
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: UpdatePostDto,
+    @UploadedFiles() files: Express.Multer.File[] = [],
+  ) {
+    return this.posts.update(id, me.id, dto, files);
+  }
 
   @Delete("posts/:id")
   @HttpCode(204)

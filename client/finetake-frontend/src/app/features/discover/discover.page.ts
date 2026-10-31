@@ -11,7 +11,7 @@ import {
   InViewDirective,
   VerifiedComponent,
 } from '../../shared/ui';
-import { Api } from '../../core/services/api.service';
+import { Api } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
 
 type Role = '' | 'PHOTOGRAPHER' | 'EDITOR' | 'STUDIO';

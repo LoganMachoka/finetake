@@ -121,7 +121,7 @@
 <!-- Composer modal -->
 @if (composerOpen()) {
   <div
-    class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in"
+    class="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center animate-fade-in pb-16 sm:pb-0"
     (click)="closeComposer()"
   >
     <form
@@ -132,7 +132,7 @@
       role="dialog"
       aria-modal="true"
       aria-label="Create story"
-      class="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-card p-5 max-h-[92dvh] overflow-y-auto animate-slide-up"
+      class="w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-2xl shadow-card p-5 max-h-[75dvh] sm:max-h-[92dvh] overflow-y-auto animate-slide-up"
     >
       <div class="flex items-center justify-between mb-4">
         <h3 class="font-bold text-lg">New story</h3>
@@ -140,10 +140,10 @@
           class="w-8 h-8 rounded-full hover:bg-finetake-bg text-finetake-text-muted disabled:opacity-40 transition flex items-center justify-center" aria-label="Close"><span class="material-icons">close</span></button>
       </div>
 
-      <div class="flex gap-4">
+      <div class="flex gap-3 sm:gap-4">
         <!-- Preview / dropzone -->
         <label
-          class="relative w-32 sm:w-36 aspect-[9/16] shrink-0 rounded-xl overflow-hidden flex items-center justify-center cursor-pointer transition ring-1"
+          class="relative w-24 sm:w-36 aspect-[9/16] max-h-[140px] sm:max-h-none shrink-0 rounded-xl overflow-hidden flex items-center justify-center cursor-pointer transition ring-1"
           [class]="dragging()
             ? 'ring-2 ring-finetake-coral bg-finetake-coral/10'
             : 'ring-finetake-border bg-finetake-bg hover:ring-finetake-coral'"
@@ -158,15 +158,15 @@
               <img [src]="url" alt="Story preview" class="w-full h-full object-cover" />
             }
           } @else {
-            <div class="text-center px-2 text-finetake-text-soft text-xs">
-              <div class="text-2xl mb-1" aria-hidden="true"><span class="material-icons">add_photo_alternate</span></div>
+            <div class="text-center px-2 text-finetake-text-soft text-[10px] sm:text-xs">
+              <div class="text-xl sm:text-2xl mb-1" aria-hidden="true"><span class="material-icons">add_photo_alternate</span></div>
               Tap or drop<br />photo / video
             </div>
           }
           <input #fileInput type="file" accept="image/*,video/*" class="sr-only" (change)="onFileSelected($event)" />
         </label>
 
-        <div class="flex-1 min-w-0 flex flex-col gap-3">
+        <div class="flex-1 min-w-0 flex flex-col gap-2 sm:gap-3">
           @if (storyForm.controls.file.value; as f) {
             <div class="flex items-center gap-2 text-xs bg-finetake-bg rounded-lg px-3 py-2">
               <span class="truncate flex-1">{{ f.name }}</span>
@@ -186,7 +186,7 @@
           <div class="relative">
             <textarea
               formControlName="caption"
-              rows="4"
+              rows="3"
               maxlength="500"
               placeholder="Add a caption (optional)"
               class="w-full resize-none px-4 py-3 pb-6 rounded-xl bg-finetake-bg border border-transparent focus:border-finetake-coral focus:bg-white focus:outline-none text-sm transition"
@@ -198,7 +198,8 @@
         </div>
       </div>
 
-      <div class="mt-5">
+      <!-- Sticky Bottom Action Area -->
+      <div class="mt-5 sticky bottom-0 bg-white pt-3 -mx-5 px-5 border-t border-finetake-border/30 pb-[env(safe-area-inset-bottom,0px)]">
         @if (uploadProgress() !== null) {
           <div class="h-1.5 rounded-full bg-finetake-bg overflow-hidden mb-3" role="progressbar"
             [attr.aria-valuenow]="uploadProgress()" aria-valuemin="0" aria-valuemax="100">

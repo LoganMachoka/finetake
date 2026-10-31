@@ -1,218 +1,377 @@
-<main class="dashboard">
-    <header class="dashboard-header">
-      <div>
-        <p class="eyebrow">STUDIO WORKSPACE</p>
-        <h1>Studio dashboard</h1>
-        <p class="subtitle">
+<!-- studio-dashboard.component.html -->
+<main class="mx-auto grid max-w-7xl gap-6 text-sm lg:grid-cols-[1fr_320px]">
+
+  <!-- ==================== CENTER COLUMN ==================== -->
+  <section class="min-w-0">
+
+    <!-- Page header -->
+    <header class="flex items-start justify-between gap-4 pt-6 pb-2">
+      <div class="min-w-0">
+        <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+          STUDIO WORKSPACE
+        </p>
+        <h1 class="mt-1 font-display text-2xl font-bold text-ink">
+          Studio dashboard
+        </h1>
+        <p class="mt-1 text-xs text-mist">
           Manage your studio presence, galleries and published content.
         </p>
       </div>
-  
-      <a routerLink="/create" class="primary-button">
-        <span aria-hidden="true">+</span> Create post
+
+      <a routerLink="/create" class="btn-gold shrink-0 px-4 py-2 text-xs">
+        <span aria-hidden="true">＋</span>
+        Create post
       </a>
     </header>
-  
-    <section *ngIf="overviewError" class="error-panel" role="alert">
-      <p>{{ overviewError }}</p>
-      <button type="button" class="text-button" (click)="retryOverview()">
-        Try again
-      </button>
-    </section>
-  
-    <section *ngIf="loading && !overview" class="loading-panel">
-      Loading studio dashboard…
-    </section>
-  
-    <ng-container *ngIf="overview as data">
-      <section class="profile-panel">
-        <div class="profile-avatar" aria-hidden="true">
+
+    <!-- Error: overview -->
+    @if (overviewError) {
+      <div class="card mt-4 bg-white p-4" role="alert">
+        <p class="text-xs text-ink/80">{{ overviewError }}</p>
+        <button
+          type="button"
+          (click)="retryOverview()"
+          class="btn-dark mt-3 px-3 py-1.5 text-[0.65rem]"
+        >
+          Try again
+        </button>
+      </div>
+    }
+
+    <!-- Loading: overview -->
+    @if (loading && !overview) {
+      <div class="card mt-4 h-40 animate-pulse bg-white/60"></div>
+      <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+      </div>
+    }
+
+    @if (overview; as data) {
+
+      <!-- Profile panel -->
+      <section class="card mt-4 flex flex-wrap items-start gap-4 bg-white p-4">
+        <div
+          class="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-gold/20 font-display text-lg font-bold text-gold-dark"
+          aria-hidden="true"
+        >
           {{ data.profile.displayName.charAt(0).toUpperCase() }}
         </div>
-  
-        <div class="profile-info">
-          <div class="profile-name">
-            <h2>{{ data.profile.displayName }}</h2>
-            <span *ngIf="data.profile.verified" class="verified">
-              Verified
-            </span>
-          </div>
-  
-          <p class="handle">&#64;{{ data.profile.handle }}</p>
-  
-          <p *ngIf="data.profile.bio" class="bio">{{ data.profile.bio }}</p>
-  
-          <p *ngIf="data.profile.location" class="location">
-            {{ data.profile.location }}
+
+        <div class="min-w-0 flex-1">
+          <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+            WELCOME BACK
+          </p>
+          <h2 class="mt-0.5 flex flex-wrap items-center gap-2 font-display text-base font-bold text-ink">
+            <span class="truncate">{{ data.profile.displayName }}</span>
+            @if (data.profile.verified) {
+              <span class="rounded-full bg-gold/20 px-2 py-0.5 text-[0.6rem] font-semibold text-gold-dark">
+                Verified
+              </span>
+            }
+          </h2>
+          <p class="mt-0.5 text-[0.7rem] text-mist">
+            &#64;{{ data.profile.handle }}
+          </p>
+          @if (data.profile.bio) {
+            <p class="mt-1 text-[0.7rem] text-ink/70">
+              {{ data.profile.bio }}
+            </p>
+          }
+          @if (data.profile.location) {
+            <p class="mt-0.5 text-[0.7rem] text-mist">
+              {{ data.profile.location }}
+            </p>
+          }
+        </div>
+      </section>
+
+      <!-- Stats grid -->
+      <section class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Studio statistics">
+        <article class="card bg-white p-4">
+          <span class="text-lg text-gold" aria-hidden="true">▧</span>
+          <p class="mt-2 text-[0.7rem] text-mist">Posts</p>
+          <strong class="font-display text-lg font-bold text-ink">
+            {{ data.statistics.posts | number }}
+          </strong>
+        </article>
+
+        <article class="card bg-white p-4">
+          <span class="text-lg text-gold" aria-hidden="true">◎</span>
+          <p class="mt-2 text-[0.7rem] text-mist">Followers</p>
+          <strong class="font-display text-lg font-bold text-ink">
+            {{ data.statistics.followers | number }}
+          </strong>
+        </article>
+
+        <article class="card bg-white p-4">
+          <span class="text-lg text-gold" aria-hidden="true">↗</span>
+          <p class="mt-2 text-[0.7rem] text-mist">Following</p>
+          <strong class="font-display text-lg font-bold text-ink">
+            {{ data.statistics.following | number }}
+          </strong>
+        </article>
+
+        <article class="card bg-white p-4">
+          <span class="text-lg text-gold" aria-hidden="true">▤</span>
+          <p class="mt-2 text-[0.7rem] text-mist">Galleries</p>
+          <strong class="font-display text-lg font-bold text-ink">
+            {{ data.statistics.galleries | number }}
+          </strong>
+        </article>
+      </section>
+    }
+
+    <!-- Studio galleries -->
+    <section class="mt-6">
+      <div class="mb-3 flex items-center justify-between">
+        <div>
+          <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+            YOUR CONTENT
+          </p>
+          <h2 class="mt-0.5 font-display text-base font-bold text-ink">
+            Studio galleries
+          </h2>
+          <p class="mt-1 text-[0.7rem] text-mist">
+            Review your gallery collection and publication status.
           </p>
         </div>
-      </section>
-  
-      <section class="stats-grid" aria-label="Studio statistics">
-        <article class="stat-card">
-          <span class="stat-label">Posts</span>
-          <strong>{{ data.statistics.posts | number }}</strong>
-        </article>
-  
-        <article class="stat-card">
-          <span class="stat-label">Followers</span>
-          <strong>{{ data.statistics.followers | number }}</strong>
-        </article>
-  
-        <article class="stat-card">
-          <span class="stat-label">Following</span>
-          <strong>{{ data.statistics.following | number }}</strong>
-        </article>
-  
-        <article class="stat-card">
-          <span class="stat-label">Galleries</span>
-          <strong>{{ data.statistics.galleries | number }}</strong>
-        </article>
-      </section>
-    </ng-container>
-  
-    <section class="content-section">
-      <div class="section-heading">
-        <div>
-          <h2>Studio galleries</h2>
-          <p>Review your gallery collection and publication status.</p>
+      </div>
+
+      @if (galleriesError) {
+        <div class="card bg-white p-4" role="alert">
+          <p class="text-xs text-ink/80">{{ galleriesError }}</p>
+          <button
+            type="button"
+            (click)="retryGalleries()"
+            class="btn-dark mt-3 px-3 py-1.5 text-[0.65rem]"
+          >
+            Try again
+          </button>
         </div>
-      </div>
-  
-      <div *ngIf="galleriesError" class="error-panel" role="alert">
-        <p>{{ galleriesError }}</p>
-        <button type="button" class="text-button" (click)="retryGalleries()">
-          Try again
-        </button>
-      </div>
-  
-      <div *ngIf="loadingGalleries && galleries.length === 0" class="loading-panel">
-        Loading galleries…
-      </div>
-  
-      <div
-        *ngIf="!loadingGalleries && !galleriesError && galleries.length === 0"
-        class="empty-panel"
-      >
-        <h3>No galleries yet</h3>
-        <p>Your studio galleries will appear here when available.</p>
-      </div>
-  
-      <div class="gallery-grid" *ngIf="galleries.length > 0">
-        <article
-          class="gallery-card"
-          *ngFor="let gallery of galleries; trackBy: trackGallery"
-        >
-          <div class="gallery-top">
-            <span
-              class="status"
-              [class.status-published]="gallery.isPublished"
-              [class.status-draft]="!gallery.isPublished"
+      } @else if (loadingGalleries && galleries.length === 0) {
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+        <div class="card mt-3 h-24 animate-pulse bg-white/60"></div>
+      } @else if (galleries.length === 0) {
+        <div class="card bg-white p-6 text-center">
+          <span class="text-2xl text-gold" aria-hidden="true">▤</span>
+          <h3 class="mt-2 font-display text-sm font-bold text-ink">
+            No galleries yet
+          </h3>
+          <p class="mt-1 text-[0.7rem] text-mist">
+            Your studio galleries will appear here when available.
+          </p>
+        </div>
+      } @else {
+        <div class="grid gap-3 sm:grid-cols-2">
+          @for (gallery of galleries; track gallery.id) {
+            <article class="card flex flex-col gap-2 bg-white p-4">
+              <div class="flex items-center justify-between gap-2">
+                <span
+                  class="rounded-full px-2 py-0.5 text-[0.6rem] font-semibold"
+                  [ngClass]="gallery.isPublished
+                    ? 'bg-gold/20 text-gold-dark'
+                    : 'bg-ink/10 text-ink/60'"
+                >
+                  {{ gallery.isPublished ? 'Published' : 'Unpublished' }}
+                </span>
+                <span class="text-[0.65rem] text-mist">
+                  {{ gallery._count.photos }} photos
+                </span>
+              </div>
+
+              <h3 class="truncate text-xs font-semibold text-ink">
+                {{ gallery.title }}
+              </h3>
+
+              @if (gallery.description) {
+                <p class="text-[0.7rem] text-mist">
+                  {{ gallery.description }}
+                </p>
+              }
+
+              @if (gallery.location) {
+                <p class="text-[0.65rem] text-mist">
+                  {{ gallery.location }}
+                </p>
+              }
+
+              @if (gallery.eventDate) {
+                <p class="text-[0.65rem] text-mist">
+                  Event date: {{ gallery.eventDate | date: 'mediumDate' }}
+                </p>
+              }
+
+              <div class="mt-auto flex items-center justify-between pt-2">
+                <strong class="font-display text-xs font-bold text-ink">
+                  {{ gallery.priceKes | number }} KES
+                </strong>
+                <span class="text-[0.6rem] text-mist">
+                  Added {{ gallery.createdAt | date: 'mediumDate' }}
+                </span>
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (galleriesHasMore) {
+          <div class="mt-4 flex justify-center">
+            <button
+              type="button"
+              class="btn-dark px-4 py-1.5 text-[0.65rem]"
+              [disabled]="loadingGalleries"
+              (click)="loadGalleries()"
             >
-              {{ gallery.isPublished ? 'Published' : 'Unpublished' }}
-            </span>
-  
-            <span class="photo-count">
-              {{ gallery._count.photos }} photos
-            </span>
+              {{ loadingGalleries ? 'Loading…' : 'Load more galleries' }}
+            </button>
           </div>
-  
-          <h3>{{ gallery.title }}</h3>
-  
-          <p class="gallery-description" *ngIf="gallery.description">
-            {{ gallery.description }}
-          </p>
-  
-          <p class="gallery-meta" *ngIf="gallery.location">
-            {{ gallery.location }}
-          </p>
-  
-          <p class="gallery-meta" *ngIf="gallery.eventDate">
-            Event date: {{ gallery.eventDate | date: 'mediumDate' }}
-          </p>
-  
-          <div class="gallery-footer">
-            <strong>{{ gallery.priceKes | number }} KES</strong>
-            <span>Added {{ gallery.createdAt | date: 'mediumDate' }}</span>
-          </div>
-        </article>
-      </div>
-  
-      <div class="load-more" *ngIf="galleriesHasMore">
-        <button
-          type="button"
-          class="secondary-button"
-          [disabled]="loadingGalleries"
-          (click)="loadGalleries()"
-        >
-          {{ loadingGalleries ? 'Loading…' : 'Load more galleries' }}
-        </button>
-      </div>
+        }
+      }
     </section>
-  
-    <section class="content-section">
-      <div class="section-heading">
+
+    <!-- Recent posts -->
+    <section class="mt-6">
+      <div class="mb-3 flex items-center justify-between">
         <div>
-          <h2>Recent posts</h2>
-          <p>Track engagement on your studio content.</p>
+          <p class="text-[0.65rem] font-semibold tracking-widest text-gold-dark">
+            YOUR CONTENT
+          </p>
+          <h2 class="mt-0.5 font-display text-base font-bold text-ink">
+            Recent posts
+          </h2>
+          <p class="mt-1 text-[0.7rem] text-mist">
+            Track engagement on your studio content.
+          </p>
         </div>
       </div>
-  
-      <div *ngIf="postsError" class="error-panel" role="alert">
-        <p>{{ postsError }}</p>
-        <button type="button" class="text-button" (click)="retryPosts()">
-          Try again
-        </button>
-      </div>
-  
-      <div *ngIf="loadingPosts && posts.length === 0" class="loading-panel">
-        Loading posts…
-      </div>
-  
-      <div
-        *ngIf="!loadingPosts && !postsError && posts.length === 0"
-        class="empty-panel"
-      >
-        <h3>No posts yet</h3>
-        <p>Create a post to start building your studio's presence.</p>
-        <a routerLink="/create" class="inline-link">Create your first post</a>
-      </div>
-  
-      <div class="posts-list" *ngIf="posts.length > 0">
-        <article
-          class="post-card"
-          *ngFor="let post of posts; trackBy: trackPost"
-        >
-          <div class="post-heading">
-            <span class="post-type">{{ post.type }}</span>
-            <time>{{ post.createdAt | date: 'mediumDate' }}</time>
-          </div>
-  
-          <p class="post-caption">
-            {{ post.caption || 'No caption provided.' }}
+
+      @if (postsError) {
+        <div class="card bg-white p-4" role="alert">
+          <p class="text-xs text-ink/80">{{ postsError }}</p>
+          <button
+            type="button"
+            (click)="retryPosts()"
+            class="btn-dark mt-3 px-3 py-1.5 text-[0.65rem]"
+          >
+            Try again
+          </button>
+        </div>
+      } @else if (loadingPosts && posts.length === 0) {
+        <div class="card h-24 animate-pulse bg-white/60"></div>
+        <div class="card mt-3 h-24 animate-pulse bg-white/60"></div>
+      } @else if (posts.length === 0) {
+        <div class="card bg-white p-6 text-center">
+          <span class="text-2xl text-gold" aria-hidden="true">▧</span>
+          <h3 class="mt-2 font-display text-sm font-bold text-ink">
+            No posts yet
+          </h3>
+          <p class="mt-1 text-[0.7rem] text-mist">
+            Create a post to start building your studio's presence.
           </p>
-  
-          <p *ngIf="post.location" class="post-location">
-            {{ post.location }}
-          </p>
-  
-          <div class="engagement">
-            <span><strong>{{ post._count.likes | number }}</strong> likes</span>
-            <span><strong>{{ post._count.comments | number }}</strong> comments</span>
-            <span><strong>{{ post._count.saves | number }}</strong> saves</span>
+          <a
+            routerLink="/create"
+            class="btn-gold mt-4 inline-block px-4 py-1.5 text-[0.65rem]"
+          >
+            Create your first post
+          </a>
+        </div>
+      } @else {
+        <div class="space-y-3">
+          @for (post of posts; track post.id) {
+            <article class="card bg-white p-4">
+              <div class="flex items-center justify-between gap-2">
+                <span class="rounded-full bg-gold/20 px-2 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-gold-dark">
+                  {{ post.type }}
+                </span>
+                <time class="text-[0.65rem] text-mist">
+                  {{ post.createdAt | date: 'mediumDate' }}
+                </time>
+              </div>
+
+              <p class="mt-2 text-xs text-ink">
+                {{ post.caption || 'No caption provided.' }}
+              </p>
+
+              @if (post.location) {
+                <p class="mt-1 text-[0.65rem] text-mist">
+                  {{ post.location }}
+                </p>
+              }
+
+              <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.65rem] text-mist">
+                <span>
+                  <strong class="font-semibold text-ink">{{ post._count.likes | number }}</strong> likes
+                </span>
+                <span>
+                  <strong class="font-semibold text-ink">{{ post._count.comments | number }}</strong> comments
+                </span>
+                <span>
+                  <strong class="font-semibold text-ink">{{ post._count.saves | number }}</strong> saves
+                </span>
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (postsHasMore) {
+          <div class="mt-4 flex justify-center">
+            <button
+              type="button"
+              class="btn-dark px-4 py-1.5 text-[0.65rem]"
+              [disabled]="loadingPosts"
+              (click)="loadPosts()"
+            >
+              {{ loadingPosts ? 'Loading…' : 'Load more posts' }}
+            </button>
           </div>
-        </article>
-      </div>
-  
-      <div class="load-more" *ngIf="postsHasMore">
-        <button
-          type="button"
-          class="secondary-button"
-          [disabled]="loadingPosts"
-          (click)="loadPosts()"
-        >
-          {{ loadingPosts ? 'Loading…' : 'Load more posts' }}
-        </button>
-      </div>
+        }
+      }
     </section>
-  </main>
+  </section>
+
+  <!-- ==================== RIGHT RAIL ==================== -->
+  <aside class="hidden lg:block">
+    <div class="sticky top-20 space-y-4 pt-6">
+
+      <!-- Performance snapshot card -->
+      @if (overview) {
+        <div class="card bg-white p-4">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="font-display text-sm font-bold text-ink">
+              Performance
+            </h2>
+          </div>
+
+          <ul class="space-y-3 text-xs">
+            <li class="flex items-center justify-between">
+              <span class="text-mist">Posts</span>
+              <span class="font-semibold text-ink">
+                {{ overview.statistics.posts | number }}
+              </span>
+            </li>
+            <li class="flex items-center justify-between">
+              <span class="text-mist">Followers</span>
+              <span class="font-semibold text-ink">
+                {{ overview.statistics.followers | number }}
+              </span>
+            </li>
+            <li class="flex items-center justify-between">
+              <span class="text-mist">Following</span>
+              <span class="font-semibold text-ink">
+                {{ overview.statistics.following | number }}
+              </span>
+            </li>
+            <li class="flex items-center justify-between">
+              <span class="text-mist">Galleries</span>
+              <span class="font-semibold text-ink">
+                {{ overview.statistics.galleries | number }}
+              </span>
+            </li>
+          </ul>
+        </div>
+      }
+    </div>
+  </aside>
+</main>

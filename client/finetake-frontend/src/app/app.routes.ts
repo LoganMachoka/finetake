@@ -7,20 +7,72 @@ import { studioDashboardGuard } from './features/studio-dashboard/pages/studio-d
 import { adminDashboardGuard } from './features/admin-dashboard/admin-dashboard.guard';
 
 export const routes: Routes = [
-  { path: 'login', loadComponent: () => import('./features/auth/auth.page').then((m) => m.AuthPage), data: { mode: 'login' } },
-  { path: 'register', loadComponent: () => import('./features/auth/auth.page').then((m) => m.AuthPage), data: { mode: 'register' } },
+  {
+    path: 'login',
+    loadComponent: () =>
+      import('./features/auth/auth.page').then((m) => m.AuthPage),
+    data: { mode: 'login' },
+  },
+  {
+    path: 'register',
+    loadComponent: () =>
+      import('./features/auth/auth.page').then((m) => m.AuthPage),
+    data: { mode: 'register' },
+  },
   {
     path: '',
-    loadComponent: () => import('./features/shell/shell.component').then((m) => m.ShellComponent),
+    loadComponent: () =>
+      import('./features/shell/shell.component').then((m) => m.ShellComponent),
     children: [
-      { path: '', pathMatch: 'full', loadComponent: () => import('./features/feed/feed.page').then((m) => m.FeedPage) },
-      { path: 'discover', loadComponent: () => import('./features/discover/discover.page').then((m) => m.DiscoverPage) },
-      { path: 'creator/:handle', loadComponent: () => import('./features/creator/creator.page').then((m) => m.CreatorPage) },
-      { path: 'gallery/:id', loadComponent: () => import('./features/gallery/gallery.page').then((m) => m.GalleryPage) },
-      { path: 'my-photos', canActivate: [authGuard], loadComponent: () => import('./features/photos/my-photos.page').then((m) => m.MyPhotosPage) },
-      { path: 'saved', canActivate: [authGuard], loadComponent: () => import('./features/feed/saved.page').then((m) => m.SavedPage) },
-      { path: 'create', canActivate: [authGuard], loadComponent: () => import('./features/compose/compose.page').then((m) => m.ComposePage) },
-      { path: 'studio', canActivate: [authGuard, creatorGuard], loadComponent: () => import('./features/studio/studio.page').then((m) => m.StudioPage) },
+      {
+        path: '',
+        pathMatch: 'full',
+        loadComponent: () =>
+          import('./features/feed/feed.page').then((m) => m.FeedPage),
+      },
+      {
+        path: 'discover',
+        loadComponent: () =>
+          import('./features/discover/discover.page').then(
+            (m) => m.DiscoverPage
+          ),
+      },
+      {
+        path: 'creator/:handle',
+        loadComponent: () =>
+          import('./features/creator/creator.page').then((m) => m.CreatorPage),
+      },
+      {
+        path: 'gallery/:id',
+        loadComponent: () =>
+          import('./features/gallery/gallery.page').then((m) => m.GalleryPage),
+      },
+      {
+        path: 'my-photos',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/photos/my-photos.page').then(
+            (m) => m.MyPhotosPage
+          ),
+      },
+      {
+        path: 'saved',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/feed/saved.page').then((m) => m.SavedPage),
+      },
+      {
+        path: 'create',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/compose/compose.page').then((m) => m.ComposePage),
+      },
+      {
+        path: 'studio',
+        canActivate: [authGuard, creatorGuard],
+        loadComponent: () =>
+          import('./features/studio/studio.page').then((m) => m.StudioPage),
+      },
       {
         path: 'stories',
         loadComponent: () =>
@@ -28,19 +80,30 @@ export const routes: Routes = [
             (m) => m.StoriesComponent
           ),
       },
-      
-{
-  path: 'messages',
-  component: DmInboxComponent,
-  canActivate: [authGuard],
-}
-,
+
+      {
+        path: 'messages',
+        component: DmInboxComponent,
+        canActivate: [authGuard],
+      },
+      {
+        path: 'compose',
+        loadComponent: () =>
+          import('./features/compose/compose.page').then((m) => m.ComposePage),
+        canActivate: [authGuard],
+      },
+      {
+        path: 'compose/:id',
+        loadComponent: () =>
+          import('./features/compose/compose.page').then((m) => m.ComposePage),
+        canActivate: [authGuard],
+      },
       {
         path: 'notifications',
         canActivate: [authGuard],
         loadComponent: () =>
           import('./features/notifications/notification-list.component').then(
-            (m) => m.NotificationListComponent,
+            (m) => m.NotificationListComponent
           ),
       },
 

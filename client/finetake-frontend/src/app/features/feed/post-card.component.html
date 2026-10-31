@@ -1,157 +1,197 @@
 <!-- post-card.component.html -->
-@let p = post();
-
-<article class="card overflow-hidden text-sm">
-  <header class="flex items-center gap-3 p-4">
-    <ft-avatar
-      [src]="p.author.avatarUrl"
-      [name]="p.author.displayName"
-      [size]="42"
-    />
-
-    <div class="min-w-0 flex-1">
-      <a
-        [routerLink]="['/creator', p.author.handle]"
-        class="flex items-center gap-1.5 text-xs font-semibold hover:underline"
-      >
-        <span class="truncate">{{ p.author.displayName }}</span>
-        @if (p.author.verified) {
+@if (!removed()) {
+  @let p = post();
+  
+  <article class="card overflow-hidden text-sm">
+    <header class="flex items-center gap-3 p-4">
+      <ft-avatar
+        [src]="p.author.avatarUrl"
+        [name]="p.author.displayName"
+        [size]="42"
+      />
+  
+      <div class="min-w-0 flex-1">
+        <a
+          [routerLink]="['/creator', p.author.handle]"
+          class="flex items-center gap-1.5 text-xs font-semibold hover:underline"
+        >
+          <span class="truncate">{{ p.author.displayName }}</span>
+          @if (p.author.verified) {
           <ft-verified />
-        }
-      </a>
-
-      <p class="truncate text-[0.7rem] text-mist">
-        {{ p.createdAt | timeAgo }}
-        @if (p.location) {
-          , {{ p.location }}
-        }
-      </p>
-    </div>
-  </header>
-
-  <!-- ==================== MEDIA AREA ==================== -->
-  @if (p.media && p.media.length > 0) {
-    <div class="relative bg-ink/5">
-      <!-- SINGLE IMAGE (No scroll, full width) -->
-      @if (p.media.length === 1) {
+          }
+        </a>
+  
+        <p class="truncate text-[0.7rem] text-mist">
+          {{ p.createdAt | timeAgo }}
+          @if (p.location) { , {{ p.location }}
+          }
+        </p>
+      </div>
+  
+      <!-- POST MANAGEMENT MENU -->
+      @if (canManage()) {
+      <div class="relative shrink-0">
         <button
           type="button"
-          class="block w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-          (click)="openPreview(p.media[0].url)"
+          class="grid h-9 w-9 place-items-center rounded-mid text-black transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#f2a71b]"
+          (click)="toggleMenu()"
+          [disabled]="deleting()"
+          [attr.aria-expanded]="menuOpen()"
+          aria-haspopup="menu"
+          aria-label="Post options"
+        >
+          <span class="material-icons text-[21px]">more_horiz</span>
+        </button>
+  
+        @if (menuOpen()) {
+        <div
+          class="absolute right-0 top-full z-30 mt-2 w-48 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 text-[#f2a71b] shadow-xl shadow-black/20"
+          role="menu"
+        >
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-medium text-[#f2a71b] transition hover:bg-gray-100"
+            (click)="editPost()"
+          >
+            <span class="material-icons text-[16px]">edit</span>
+            Edit post
+          </button>
+  
+          <div class="mx-3 border-t border-gray-200"></div>
+  
+          <button
+            type="button"
+            role="menuitem"
+            class="flex w-full items-center gap-3 px-4 py-3 text-left text-xs font-medium text-[#f2a71b] transition hover:bg-gray-100 disabled:opacity-50"
+            [disabled]="deleting()"
+            (click)="deletePost()"
+          >
+            <span class="material-icons text-[16px]">delete</span>
+            {{ deleting() ? "Deleting..." : "Delete post" }}
+          </button>
+        </div>
+        }
+      </div>
+      }
+    </header>
+  
+    <!-- ==================== MEDIA AREA ==================== -->
+    @if (p.media && p.media.length > 0) {
+    <div class="relative bg-ink/5">
+      @if (p.media.length === 1) {
+      <button
+        type="button"
+        class="block w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        (click)="openPreview(p.media[0].url)"
+        [attr.aria-label]="'View photo in full by ' + p.author.displayName"
+      >
+        <img
+          [src]="p.media[0].url"
+          [attr.width]="p.media[0].width"
+          [attr.height]="p.media[0].height"
+          loading="lazy"
+          decoding="async"
+          alt="Photo by {{ p.author.displayName }}"
+          class="max-h-[640px] w-full object-cover transition hover:opacity-95"
+        />
+      </button>
+      } @if (p.media.length > 1) {
+      <div
+        class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
+        (scroll)="onScroll($event)"
+        tabindex="0"
+        [attr.aria-label]="'Photos by ' + p.author.displayName"
+      >
+        @for (m of p.media; track m.url) {
+        <button
+          type="button"
+          class="relative w-full shrink-0 snap-center focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          (click)="openPreview(m.url)"
           [attr.aria-label]="'View photo in full by ' + p.author.displayName"
         >
           <img
-            [src]="p.media[0].url"
-            [attr.width]="p.media[0].width"
-            [attr.height]="p.media[0].height"
+            [src]="m.url"
+            [attr.width]="m.width"
+            [attr.height]="m.height"
             loading="lazy"
             decoding="async"
             alt="Photo by {{ p.author.displayName }}"
             class="max-h-[640px] w-full object-cover transition hover:opacity-95"
           />
         </button>
-      }
-
-      <!-- MULTIPLE IMAGES (Carousel) -->
-      @if (p.media.length > 1) {
-        <div
-          class="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]"
-          (scroll)="onScroll($event)"
-          tabindex="0"
-          [attr.aria-label]="'Photos by ' + p.author.displayName"
-        >
-          @for (m of p.media; track m.url) {
-            <button
-              type="button"
-              class="relative w-full shrink-0 snap-center focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-              (click)="openPreview(m.url)"
-              [attr.aria-label]="'View photo in full by ' + p.author.displayName"
-            >
-              <img
-                [src]="m.url"
-                [attr.width]="m.width"
-                [attr.height]="m.height"
-                loading="lazy"
-                decoding="async"
-                alt="Photo by {{ p.author.displayName }}"
-                class="max-h-[640px] w-full object-cover transition hover:opacity-95"
-              />
-            </button>
-          }
-        </div>
-
-        <!-- Pagination Indicator -->
-        <span
-          class="absolute right-3 top-3 rounded-full bg-ink/70 px-2.5 py-1 text-[0.7rem] font-medium text-white"
-        >
-          {{ idx() + 1 }}/{{ p.media.length }}
-        </span>
+        }
+      </div>
+  
+      <span
+        class="absolute right-3 top-3 rounded-full bg-ink/70 px-2.5 py-1 text-[0.7rem] font-medium text-white"
+      >
+        {{ idx() + 1 }}/{{ p.media.length }}
+      </span>
       }
     </div>
-  }
-
-  <!-- ==================== ACTIONS & CAPTION ==================== -->
-  <div class="space-y-3 p-4">
-    <div class="flex items-center gap-1">
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:bg-ink/5"
-        [class.text-red-500]="p.likedByMe"
-        (click)="toggleLike()"
-        [attr.aria-pressed]="p.likedByMe"
-        aria-label="Like"
-      >
-        <ft-icon name="heart" [filled]="p.likedByMe" />
-        {{ p.likeCount }}
-      </button>
-
-      <button
-        type="button"
-        class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:bg-ink/5"
-        (click)="comments.set(true)"
-        aria-label="Comments"
-      >
-        <ft-icon name="chat" />
-        {{ p.commentCount }}
-      </button>
-
-      <button
-        type="button"
-        class="ml-auto rounded-lg p-2 hover:bg-ink/5"
-        [class.text-gold-dark]="p.savedByMe"
-        (click)="toggleSave()"
-        [attr.aria-pressed]="p.savedByMe"
-        aria-label="Save"
-      >
-        <ft-icon name="bookmark" [filled]="p.savedByMe" />
-      </button>
-    </div>
-
-    <!-- Caption -->
-    <p class="whitespace-pre-line break-words text-xs">
-      <a
-        [routerLink]="['/creator', p.author.handle]"
-        class="font-semibold"
-      >
-        {{ p.author.handle }}
-      </a>
-      {{ shownCaption() }}
-      @if (isLong()) {
+    }
+  
+    <!-- ==================== ACTIONS & CAPTION ==================== -->
+    <div class="space-y-3 p-4">
+      <div class="flex items-center gap-1">
+        <button
+          type="button"
+          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:bg-ink/5"
+          [class.text-red-500]="p.likedByMe"
+          (click)="toggleLike()"
+          [attr.aria-pressed]="p.likedByMe"
+          aria-label="Like"
+        >
+          <ft-icon name="heart" [filled]="p.likedByMe" />
+          {{ p.likeCount }}
+        </button>
+  
+        <button
+          type="button"
+          class="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:bg-ink/5"
+          (click)="comments.set(true)"
+          aria-label="Comments"
+        >
+          <ft-icon name="chat" />
+          {{ p.commentCount }}
+        </button>
+  
+        <button
+          type="button"
+          class="ml-auto rounded-lg p-2 hover:bg-ink/5"
+          [class.text-gold-dark]="p.savedByMe"
+          (click)="toggleSave()"
+          [attr.aria-pressed]="p.savedByMe"
+          aria-label="Save"
+        >
+          <ft-icon name="bookmark" [filled]="p.savedByMe" />
+        </button>
+      </div>
+  
+      <!-- Caption -->
+      <p class="whitespace-pre-line break-words text-xs">
+        <a [routerLink]="['/creator', p.author.handle]" class="font-semibold">
+          {{ p.author.handle }}
+        </a>
+        {{ shownCaption() }}
+  
+        @if (isLong()) {
         <button
           type="button"
           class="ml-1 font-semibold text-gold-dark hover:underline focus:outline-none focus-visible:underline"
           [attr.aria-expanded]="expanded()"
           (click)="toggleExpand()"
         >
-          {{ expanded() ? 'Show less' : 'Read more' }}
+          {{ expanded() ? "Show less" : "Read more" }}
         </button>
-      }
-    </p>
-
-    <!-- CTA Buttons -->
-    @switch (p.cta) {
-      @case ('VIEW_GALLERY') {
-        @if (p.gallery) {
+        }
+      </p>
+  
+      <!-- CTA Buttons -->
+      @switch (p.cta) {
+        @case ('VIEW_GALLERY') {
+          @if (p.gallery) {
           <a
             [routerLink]="['/gallery', p.gallery.id]"
             class="btn-gold w-full text-xs"
@@ -159,43 +199,148 @@
             <ft-icon name="image" [size]="18" />
             View gallery ({{ p.gallery.photoCount }} photos)
           </a>
+          }
+        }
+        @case ('BOOK_PHOTOGRAPHER') {
+          <a
+            [routerLink]="['/creator', p.author.handle]"
+            class="btn-gold w-full text-xs"
+          >
+            Book this photographer
+          </a>
+        }
+        @case ('HIRE_EDITOR') {
+          <a
+            [routerLink]="['/creator', p.author.handle]"
+            class="btn-gold w-full text-xs"
+          >
+            Hire this editor
+          </a>
         }
       }
-
-      @case ('BOOK_PHOTOGRAPHER') {
-        <a
-          [routerLink]="['/creator', p.author.handle]"
-          class="btn-gold w-full text-xs"
-        >
-          Book this photographer
-        </a>
-      }
-
-      @case ('HIRE_EDITOR') {
-        <a
-          [routerLink]="['/creator', p.author.handle]"
-          class="btn-gold w-full text-xs"
-        >
-          Hire this editor
-        </a>
-      }
-    }
-  </div>
-</article>
-
-<!-- ==================== OVERLAYS ==================== -->
-@if (comments()) {
+    </div>
+  </article>
+  
+  <!-- ==================== OVERLAYS ==================== -->
+  @if (comments()) {
   <ft-comments
     [postId]="p.id"
     (closed)="comments.set(false)"
     (countChanged)="onCommentCountChanged($event)"
+    (deleteRequested)="requestDeleteComment($event)"
   />
-}
-
-@if (previewSrc()) {
+  }
+  
+  @if (previewSrc()) {
   <ft-image-preview
     [src]="previewSrc()!"
     [alt]="'Photo by ' + p.author.displayName"
     (close)="closePreview()"
   />
-}
+  }
+
+  <!-- ==================== DELETE COMMENT CONFIRMATION MODAL ==================== -->
+  @if (commentToDelete()) {
+  <div
+    class="fixed inset-0 z-[60] grid place-items-center bg-black/60 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delete-comment-title"
+    (click)="cancelDeleteComment()"
+  >
+    <div
+      class="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex flex-col items-center gap-3 p-6 text-center">
+        <div
+          class="grid h-12 w-12 place-items-center rounded-full bg-red-50 text-red-500"
+        >
+          <span class="material-icons text-[26px]">delete</span>
+        </div>
+  
+        <h2 id="delete-comment-title" class="text-base font-semibold">
+          Delete this comment?
+        </h2>
+  
+        <p class="text-xs text-mist">
+          This action cannot be undone. The comment will be permanently removed.
+        </p>
+      </div>
+  
+      <div class="flex gap-2 border-t border-gray-200 p-3">
+        <button
+          type="button"
+          class="flex-1 rounded-mid px-4 py-2.5 text-xs font-semibold text-ink transition hover:bg-ink/5 disabled:opacity-50"
+          [disabled]="deletingComment()"
+          (click)="cancelDeleteComment()"
+        >
+          Cancel
+        </button>
+  
+        <button
+          type="button"
+          class="flex-1 rounded-mid bg-red-500 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-600 disabled:opacity-50"
+          [disabled]="deletingComment()"
+          (click)="confirmDeleteComment()"
+        >
+          {{ deletingComment() ? "Deleting..." : "Delete" }}
+        </button>
+      </div>
+    </div>
+  </div>
+  }
+  
+  <!-- ==================== DELETE POST CONFIRMATION MODAL ==================== -->
+  @if (confirmDelete()) {
+  <div
+    class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="delete-post-title"
+    (click)="cancelDelete()"
+  >
+    <div
+      class="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="flex flex-col items-center gap-3 p-6 text-center">
+        <div
+          class="grid h-12 w-12 place-items-center rounded-full bg-red-50 text-red-500"
+        >
+          <span class="material-icons text-[26px]">delete</span>
+        </div>
+  
+        <h2 id="delete-post-title" class="text-base font-semibold">
+          Delete this post?
+        </h2>
+  
+        <p class="text-xs text-mist">
+          This action cannot be undone. The post, its photos, and its comments
+          will be permanently removed.
+        </p>
+      </div>
+  
+      <div class="flex gap-2 border-t border-gray-200 p-3">
+        <button
+          type="button"
+          class="flex-1 rounded-mid px-4 py-2.5 text-xs font-semibold text-ink transition hover:bg-ink/5 disabled:opacity-50"
+          [disabled]="deleting()"
+          (click)="cancelDelete()"
+        >
+          Cancel
+        </button>
+  
+        <button
+          type="button"
+          class="flex-1 rounded-mid bg-red-500 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-red-600 disabled:opacity-50"
+          [disabled]="deleting()"
+          (click)="confirmDeletePost()"
+        >
+          {{ deleting() ? "Deleting..." : "Delete" }}
+        </button>
+      </div>
+    </div>
+  </div>
+  }
+  }

@@ -12,7 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { GalleryRow } from '../../core/models/models';
-import { Api } from '../../core/services/api.service';
+import { Api } from '../../core/services/post.service';
 import { Toast } from '../../core/services/toast.service';
 import { EmptyComponent } from '../../shared/ui';
 

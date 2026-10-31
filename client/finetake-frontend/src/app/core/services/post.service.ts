@@ -1,8 +1,17 @@
+
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Page, Post, CommentItem, Creator, GalleryRow, GalleryDetail, MyPhoto, PaymentView } from '../models/models';
+import {
+  Page,
+  Post,
+  CommentItem,
+  Creator,
+  GalleryRow,
+  GalleryDetail,
+  MyPhoto,
+  PaymentView,
+} from '../models/models';
 import { environment } from '../../../environments/environment';
-
 
 const B = environment.apiBaseUrl.replace(/\/+$/, '');
 
@@ -20,6 +29,7 @@ export class Api {
   private readonly http = inject(HttpClient);
 
   // ---- Posts / feed ----
+
   feed(section: string, cursor?: string | null, author?: string) {
     return this.http.get<Page<Post>>(`${B}/posts`, {
       params: qs({ section, cursor, author, limit: 12 }),
@@ -27,11 +37,25 @@ export class Api {
   }
 
   saved(cursor?: string | null) {
-    return this.http.get<Page<Post>>(`${B}/me/saved`, { params: qs({ cursor }) });
+    return this.http.get<Page<Post>>(`${B}/me/saved`, {
+      params: qs({ cursor }),
+    });
+  }
+
+  getPost(id: string) {
+    return this.http.get<Post>(`${B}/posts/${id}`);
   }
 
   createPost(fd: FormData) {
     return this.http.post<Post>(`${B}/posts`, fd);
+  }
+
+  updatePost(id: string, fd: FormData) {
+    return this.http.patch<Post>(`${B}/posts/${id}`, fd);
+  }
+
+  deletePost(id: string) {
+    return this.http.delete<void>(`${B}/posts/${id}`);
   }
 
   like(id: string, on: boolean) {
@@ -47,6 +71,7 @@ export class Api {
   }
 
   // ---- Comments ----
+
   comments(id: string, cursor?: string | null) {
     return this.http.get<Page<CommentItem>>(`${B}/posts/${id}/comments`, {
       params: qs({ cursor }),
@@ -74,6 +99,7 @@ export class Api {
   }
 
   // ---- Creators ----
+
   creators(q?: string, role?: string, cursor?: string | null) {
     return this.http.get<Page<Creator>>(`${B}/users`, {
       params: qs({ q, role, cursor, limit: 18 }),
@@ -91,10 +117,13 @@ export class Api {
   }
 
   creatorGalleries(handle: string) {
-    return this.http.get<Page<GalleryRow>>(`${B}/users/${handle}/galleries`);
+    return this.http.get<Page<GalleryRow>>(
+      `${B}/users/${handle}/galleries`,
+    );
   }
 
   // ---- Galleries ----
+
   gallery(id: string) {
     return this.http.get<GalleryDetail>(`${B}/galleries/${id}`);
   }
@@ -103,7 +132,12 @@ export class Api {
     return this.http.get<Page<GalleryRow>>(`${B}/me/galleries`);
   }
 
-  createGallery(b: { title: string; description?: string; location?: string; priceKes?: number }) {
+  createGallery(b: {
+    title: string;
+    description?: string;
+    location?: string;
+    priceKes?: number;
+  }) {
     return this.http.post<GalleryRow>(`${B}/galleries`, b);
   }
 
@@ -112,10 +146,14 @@ export class Api {
   }
 
   uploadPhotos(id: string, fd: FormData) {
-    return this.http.post<{ uploaded: number }>(`${B}/galleries/${id}/photos`, fd);
+    return this.http.post<{ uploaded: number }>(
+      `${B}/galleries/${id}/photos`,
+      fd,
+    );
   }
 
   // ---- Photos ----
+
   myPhotos(cursor?: string | null) {
     return this.http.get<Page<MyPhoto>>(`${B}/me/photos`, {
       params: qs({ cursor }),
@@ -129,6 +167,7 @@ export class Api {
   }
 
   // ---- Payments ----
+
   pay(photoId: string, phone: string, idempotencyKey: string) {
     return this.http.post<PaymentView>(`${B}/payments/photo`, {
       photoId,

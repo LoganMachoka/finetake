@@ -12,8 +12,13 @@ import {
   TimeAgoPipe,
   VerifiedComponent,
 } from '../../shared/ui';
-import { Api } from '../../core/services/api.service';
+import { Api } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
+
+export interface CommentDeletePayload {
+  id: string;
+  text: string;
+}
 
 @Component({
   selector: 'ft-comments',
@@ -33,6 +38,9 @@ export class CommentsComponent implements OnInit {
   postId = input.required<string>();
   closed = output<void>();
   countChanged = output<number>();
+
+  // NEW: Ask the parent to show a confirmation modal.
+  deleteRequested = output<CommentDeletePayload>();
 
   private api = inject(Api);
   private auth = inject(AuthService);
@@ -195,35 +203,20 @@ export class CommentsComponent implements OnInit {
     });
   }
 
+  // CHANGED: No more confirm(). Just emit the request upward.
   deleteComment(comment: CommentItem) {
     if (!this.canManage(comment) || this.busyId()) return;
 
-    if (!confirm('Delete this comment? This action cannot be undone.')) {
-      return;
+    this.deleteRequested.emit({ id: comment.id, text: comment.body });
+  }
+
+  // NEW: Called by the parent after the API delete succeeds.
+  removeLocal(commentId: string) {
+    this.items.update((list) => list.filter((item) => item.id !== commentId));
+    this.total.update((count) => Math.max(0, count - 1));
+
+    if (this.editingId() === commentId) {
+      this.cancelEdit();
     }
-
-    this.busyId.set(comment.id);
-
-    this.api.deleteComment(this.postId(), comment.id).subscribe({
-      next: () => {
-        this.items.update((list) =>
-          list.filter((item) => item.id !== comment.id),
-        );
-
-        this.total.update((count) => Math.max(0, count - 1));
-        this.busyId.set(null);
-
-        if (this.editingId() === comment.id) {
-          this.cancelEdit();
-        }
-
-        this.countChanged.emit(-1);
-        this.toast.show('Comment deleted.');
-      },
-      error: (error) => {
-        this.busyId.set(null);
-        this.toast.error(error);
-      },
-    });
   }
 }

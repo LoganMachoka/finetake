@@ -6,7 +6,7 @@ import { MyPhoto } from '../../core/models/models';
 import { IconComponent } from '../../shared/icon.component';
 import { PhotoViewerComponent } from '../../shared/photo-viewer.component';
 import { EmptyComponent, InViewDirective } from '../../shared/ui';
-import { Api } from '../../core/services/api.service';
+import { Api } from '../../core/services/post.service';
 
 @Component({
   selector: 'ft-my-photos',

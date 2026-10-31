@@ -23,7 +23,7 @@ import {
   VerifiedComponent,
 } from '../../shared/ui';
 import { PostCardComponent } from '../feed/post-card.component';
-import { Api } from '../../core/services/api.service';
+import { Api } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({

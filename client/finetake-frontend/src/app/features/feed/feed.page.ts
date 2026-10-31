@@ -12,7 +12,7 @@ import {
 } from '../../shared/ui';
 import { PostCardComponent } from './post-card.component';
 import { StoriesComponent } from '../stories/stories.component';
-import { Api } from '../../core/services/api.service';
+import { Api } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
 
 const SECTIONS = [

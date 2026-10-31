@@ -7,7 +7,7 @@ import { IconComponent } from '../../shared/icon.component';
 import { PhotoViewerComponent } from '../../shared/photo-viewer.component';
 import { EmptyComponent, VerifiedComponent } from '../../shared/ui';
 import { PaywallComponent } from './paywall.component';
-import { Api } from '../../core/services/api.service';
+import { Api } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({

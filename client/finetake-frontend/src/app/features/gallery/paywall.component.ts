@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { GalleryPhoto, PaymentView } from '../../core/models/models';
 import { Toast } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/icon.component';
-import { Api } from '../../core/services/api.service';
+import { Api } from '../../core/services/post.service';
 
 type Stage = 'form' | 'waiting' | 'success' | 'failed';
 const PHONE = /^(?:\+?254|0)[17]\d{8}$/;

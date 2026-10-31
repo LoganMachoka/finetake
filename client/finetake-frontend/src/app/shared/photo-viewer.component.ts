@@ -2,7 +2,7 @@ import { Component, OnDestroy, OnInit, inject, input, output, signal } from '@an
 
 import { Toast } from '../core/services/toast.service';
 import { IconComponent } from './icon.component';
-import { Api } from '../core/services/api.service';
+import { Api } from '../core/services/post.service';
 
 /** Fetches the private original with the bearer token (an <img src> could not send it) and shows it via an object URL. */
 @Component({
