@@ -30,6 +30,9 @@ import { PhotographerDashboardModule } from './photographer-dashboard/photograph
 import { EditorDashboardModule } from './editor-dashboard/editor-dashboard.module';
 import { StudioDashboardModule } from './studio-dashboard/studio-dashboard.module';
 import { AdminDashboardModule } from './admin-dashboard/admin-dashboard.module';
+import { PhotographyServicesModule } from './photography-services/photography-services.module';
+import { BookingsModule } from './bookings/bookings.module';
+import { AvailabilityModule } from './availability/availability.module';
 
 @Module({
   imports: [
@@ -80,6 +83,9 @@ import { AdminDashboardModule } from './admin-dashboard/admin-dashboard.module';
     EditorDashboardModule,
     StudioDashboardModule,
     AdminDashboardModule,
+    PhotographyServicesModule,
+    BookingsModule,
+    AvailabilityModule,
   ],
   controllers: [HealthController],
   providers: [

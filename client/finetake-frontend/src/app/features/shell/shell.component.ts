@@ -38,6 +38,8 @@ export class ShellComponent {
       { path: '/notifications', label: 'Notifications', icon: 'notifications' },
       { path: '/my-photos', label: 'My photos', icon: 'image' },
       { path: '/messages', label: 'Messages', icon: 'chat' },
+      { path: '/services', label: 'Book a photographer', icon: 'event' },
+      { path: '/bookings', label: 'My bookings', icon: 'book_online' },
       { path: '/saved', label: 'Saved', icon: 'bookmark' },
       { path: '/stories', label: 'Stories', icon: 'auto_stories' },
     ];
@@ -52,7 +54,20 @@ export class ShellComponent {
           label: 'Dashboard',
           icon: 'dashboard',
         },
-        { path: '/studio', label: 'Studio', icon: 'camera' },
+        { path: '/studio', 
+          label: 'Studio', 
+          icon: 'camera' 
+        },
+        {
+          path: '/photographer/bookings',
+          label: 'Booking requests',
+          icon: 'calendar_month',
+        },
+        {
+          path: '/photographer/availability',
+          label: 'Availability',
+          icon: 'calendar_month',
+        },
       ];
     }
     if (role === 'EDITOR') {

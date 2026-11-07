@@ -140,6 +140,42 @@ export const routes: Routes = [
             './features/admin-dashboard/pages/admin-dashboard/admin-dashboard.component'
           ).then((m) => m.AdminDashboardComponent),
       },
+
+      {
+        path: 'services',
+        loadComponent: () =>
+          import('./features/bookings/pages/service-discovery/service-discovery.component')
+            .then(m => m.ServiceDiscoveryComponent),
+      },
+      {
+        path: 'services/:id',
+        loadComponent: () =>
+          import('./features/bookings/pages/service-detail/service-detail.component')
+            .then(m => m.ServiceDetailComponent),
+      },
+      {
+        path: 'bookings',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/bookings/pages/my-bookings/my-bookings.component')
+            .then(m => m.MyBookingsComponent),
+      },
+      {
+        path: 'photographer/bookings',
+        canActivate: [authGuard, photographerGuard],
+        loadComponent: () =>
+          import('./features/bookings/pages/photographer-bookings/photographer-bookings.component')
+            .then(m => m.PhotographerBookingsComponent),
+      },
+
+      {
+        path: 'photographer/availability',
+        canActivate: [authGuard, photographerGuard],
+        loadComponent: () =>
+          import(
+            './features/bookings/pages/photographer-availability/photographer-availability.component'
+          ).then((m) => m.PhotographerAvailabilityComponent),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

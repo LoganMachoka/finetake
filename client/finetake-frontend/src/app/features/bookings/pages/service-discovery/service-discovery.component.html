@@ -1,0 +1,289 @@
+<!-- services.component.html -->
+<!-- Main layout: center services + right rail -->
+<div class="mx-auto grid max-w-7xl gap-6 text-sm lg:grid-cols-[1fr_320px]">
+
+  <!-- ==================== CENTER SERVICES ==================== -->
+  <section class="min-w-0">
+
+    <!-- Header -->
+    <div class="pt-4">
+      <p class="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-gold">
+        Find your photographer
+      </p>
+
+      <div class="flex flex-col justify-between gap-4 md:flex-row md:items-end">
+        <div>
+          <h1 class="font-display text-3xl font-bold text-ink sm:text-4xl">
+            Photography services
+          </h1>
+          <p class="mt-2 max-w-2xl text-sm text-mist">
+            Discover photographers, explore their packages and book a session
+            that suits your needs.
+          </p>
+        </div>
+
+        <a
+          routerLink="/bookings"
+          class="inline-flex shrink-0 items-center justify-center rounded-full border border-ink/10 px-4 py-1.5 text-xs font-semibold text-ink/70 transition hover:bg-ink/5"
+        >
+          My bookings
+        </a>
+      </div>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="card mb-5 mt-4 bg-white p-4">
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-[1fr_1fr_auto_auto]">
+        <div>
+          <label class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+            Category
+          </label>
+          <select
+            [(ngModel)]="category"
+            class="w-full rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink outline-none focus:border-gold"
+          >
+            <option value="">All categories</option>
+            @for (item of categories; track item) {
+              <option [value]="item">{{ item }}</option>
+            }
+          </select>
+        </div>
+
+        <div>
+          <label class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+            Location
+          </label>
+          <input
+            [(ngModel)]="location"
+            (keyup.enter)="search()"
+            type="text"
+            placeholder="e.g. Nairobi, Chuka..."
+            class="w-full rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink outline-none placeholder:text-mist/60 focus:border-gold"
+          />
+        </div>
+
+        <button
+          type="button"
+          (click)="search()"
+          class="self-end rounded-xl bg-gold px-6 py-3 text-sm font-bold text-ink transition hover:bg-gold/90"
+        >
+          Search
+        </button>
+
+        <button
+          type="button"
+          (click)="clearFilters()"
+          class="self-end rounded-xl border border-ink/10 px-5 py-3 text-sm font-semibold text-ink/70 transition hover:bg-ink/5"
+        >
+          Clear
+        </button>
+      </div>
+    </div>
+
+    <!-- Results header -->
+    <div class="mb-4 flex items-center justify-between">
+      <h2 class="font-display text-sm font-bold text-ink">Available services</h2>
+      <span class="text-[0.65rem] text-mist">
+        {{ services().length }} services
+      </span>
+    </div>
+
+    <!-- Services -->
+    <div class="space-y-5">
+      @if (loading()) {
+        <div class="card h-80 animate-pulse bg-white/60"></div>
+        <div class="card h-80 animate-pulse bg-white/60"></div>
+      } @else if (services().length === 0) {
+        <div class="card bg-white">
+          <ft-empty
+            title="No services found"
+            hint="Try changing your category or location filters."
+          >
+            <button
+              type="button"
+              (click)="clearFilters()"
+              class="btn-gold mt-4 inline-block text-xs"
+            >
+              View all services
+            </button>
+          </ft-empty>
+        </div>
+      } @else {
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-2">
+          @for (service of services(); track trackById($index, service)) {
+            <article class="card group overflow-hidden bg-white transition hover:-translate-y-1">
+              <div class="relative flex h-44 items-center justify-center overflow-hidden bg-gradient-to-br from-gold/10 to-ink/5">
+                <span class="material-icons text-6xl text-ink/10">photo_camera</span>
+
+                <span class="absolute left-4 top-4 rounded-full bg-white px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wider text-gold-dark ring-1 ring-ink/10">
+                  {{ service.category }}
+                </span>
+              </div>
+
+              <div class="p-4">
+                <div class="mb-3 flex items-start justify-between gap-3">
+                  <h3 class="font-display text-sm font-bold text-ink transition group-hover:text-gold-dark">
+                    {{ service.title }}
+                  </h3>
+                  <span class="material-icons text-mist">arrow_outward</span>
+                </div>
+
+                <p class="mb-4 line-clamp-2 min-h-10 text-xs leading-6 text-mist">
+                  {{ service.description }}
+                </p>
+
+                <div class="mb-4 flex flex-wrap gap-x-4 gap-y-2 text-[0.65rem] text-mist">
+                  <span class="inline-flex items-center gap-1">
+                    <span class="material-icons text-sm">person</span>
+                    {{ photographerName(service) }}
+                  </span>
+                  <span class="inline-flex items-center gap-1">
+                    <span class="material-icons text-sm">location_on</span>
+                    {{ service.location }}
+                  </span>
+                </div>
+
+                <div class="flex items-center justify-between border-t border-ink/10 pt-4">
+                  <div>
+                    <p class="text-[0.65rem] uppercase tracking-wider text-mist">
+                      Starting from
+                    </p>
+                    @if (startingPrice(service) !== null) {
+                      <p class="mt-1 text-lg font-bold text-gold-dark">
+                        KSh {{ startingPrice(service) | number }}
+                      </p>
+                    } @else {
+                      <p class="mt-1 text-xs text-mist">Contact for pricing</p>
+                    }
+                  </div>
+
+                  <a
+                    [routerLink]="['/services', service.id]"
+                    class="btn-gold px-4 py-1.5 text-[0.65rem]"
+                  >
+                    View service
+                  </a>
+                </div>
+              </div>
+            </article>
+          }
+        </div>
+
+        @if (nextCursor()) {
+          <div class="text-center">
+            <button
+              type="button"
+              (click)="loadMore()"
+              [disabled]="loadingMore()"
+              class="inline-flex items-center justify-center rounded-full border border-ink/10 px-4 py-1.5 text-xs font-semibold text-ink/70 transition hover:bg-ink/5 disabled:opacity-50"
+            >
+              {{ loadingMore() ? 'Loading...' : 'Load more services' }}
+            </button>
+          </div>
+        }
+      }
+    </div>
+  </section>
+
+  <!-- ==================== RIGHT RAIL ==================== -->
+  <aside class="hidden lg:block">
+    <div class="sticky top-20 space-y-4">
+
+      <!-- Trending creators card -->
+      <div class="card bg-white p-4">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="font-display text-sm font-bold text-ink">
+            Trending creators
+          </h2>
+          <a
+            routerLink="/discover"
+            class="text-[0.7rem] font-semibold text-gold-dark hover:underline"
+          >
+            See all
+          </a>
+        </div>
+
+        <ul class="space-y-3">
+          @for (c of creators(); track c.id) {
+            <li class="flex items-center gap-3">
+              <ft-avatar
+                [src]="c.avatarUrl"
+                [name]="c.displayName"
+                [size]="40"
+              />
+              <div class="min-w-0 flex-1">
+                <a
+                  [routerLink]="['/creator', c.handle]"
+                  class="flex items-center gap-1 text-xs font-semibold hover:underline"
+                >
+                  <span class="truncate">{{ c.displayName }}</span>
+                  @if (c.verified) {
+                    <ft-verified />
+                  }
+                </a>
+                <p class="text-[0.65rem] text-mist">
+                  {{ c.followerCount }} followers
+                </p>
+              </div>
+              <button
+                class="btn-dark whitespace-nowrap px-3 py-1.5 text-[0.65rem]"
+                (click)="follow(c)"
+              >
+                {{ c.isFollowing ? 'Following' : 'Follow' }}
+              </button>
+            </li>
+          } @empty {
+            <li class="text-xs text-mist">
+              Creators will appear here as they join.
+            </li>
+          }
+        </ul>
+      </div>
+
+      <!-- Popular posts card (per design) -->
+      <div class="card bg-white p-4">
+        <div class="mb-4 flex items-center justify-between">
+          <h2 class="font-display text-sm font-bold text-ink">
+            Popular posts
+          </h2>
+          <a
+            routerLink="/discover"
+            class="text-[0.7rem] font-semibold text-gold-dark hover:underline"
+          >
+            See all
+          </a>
+        </div>
+        <ul class="space-y-3 text-xs text-mist">
+          <li class="flex items-center gap-2">
+            <span class="text-gold">●</span>
+            <span>Graduation at Chuka University</span>
+          </li>
+          <li class="flex items-center gap-2">
+            <span class="text-gold">●</span>
+            <span>Campus Vibes 2024</span>
+          </li>
+          <li class="flex items-center gap-2">
+            <span class="text-gold">●</span>
+            <span>Studio Setup: Vintage</span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Finetake campaign card -->
+      <div class="card bg-gradient-to-br from-gold/20 to-gold/5 p-4">
+        <h3 class="font-display text-xs font-bold text-ink">
+          #FinetakeStories
+        </h3>
+        <p class="mt-1 text-[0.65rem] text-ink/70">
+          Share your graduation, campus, or studio moments.
+        </p>
+        <a
+          routerLink="/create"
+          class="btn-gold mt-3 inline-block px-4 py-1.5 text-[0.65rem]"
+        >
+          Share your story
+        </a>
+      </div>
+    </div>
+  </aside>
+</div>

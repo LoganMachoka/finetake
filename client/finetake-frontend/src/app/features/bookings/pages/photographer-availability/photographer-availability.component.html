@@ -1,0 +1,439 @@
+<!-- photographer-availability.component.html -->
+<!-- Main layout: center availability + right rail -->
+<div class="mx-auto grid max-w-7xl gap-6 text-sm lg:grid-cols-[1fr_320px]">
+
+    <!-- ==================== CENTER AVAILABILITY ==================== -->
+    <section class="min-w-0">
+  
+      <!-- Header -->
+      <div class="pt-4">
+        <p class="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+          Photographer workspace
+        </p>
+  
+        <h1 class="font-display text-3xl font-bold text-ink sm:text-4xl">
+          Availability settings
+        </h1>
+  
+        <p class="mt-2 max-w-2xl text-sm leading-6 text-mist">
+          Configure your regular working hours and manage dates when you are
+          unavailable or exceptionally available.
+        </p>
+  
+        <div class="mt-4 inline-flex items-center gap-2 rounded-full bg-white px-3 py-2 text-xs text-mist ring-1 ring-ink/10">
+          <span class="material-icons text-sm text-gold">schedule</span>
+          All schedules use East Africa Time (EAT)
+        </div>
+      </div>
+  
+      @if (loading()) {
+        <div class="mt-4 grid grid-cols-1 gap-6">
+          <div class="card h-80 animate-pulse bg-white/60"></div>
+          <div class="card h-80 animate-pulse bg-white/60"></div>
+        </div>
+      } @else {
+        <div class="mt-4 grid grid-cols-1 items-start gap-6">
+  
+          <!-- Weekly working hours -->
+          <section class="card bg-white p-4 sm:p-5">
+            <div class="mb-6">
+              <div class="flex items-center gap-3">
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-gold/10">
+                  <span class="material-icons text-gold">calendar_month</span>
+                </div>
+  
+                <div>
+                  <h2 class="font-display text-sm font-bold text-ink">Weekly working hours</h2>
+                  <p class="text-[0.65rem] text-mist">
+                    Set your regular booking schedule
+                  </p>
+                </div>
+              </div>
+            </div>
+  
+            <form (ngSubmit)="addRule()" class="space-y-4">
+              <div>
+                <label for="rule-day" class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+                  Day of the week
+                </label>
+  
+                <select
+                  id="rule-day"
+                  name="dayOfWeek"
+                  [(ngModel)]="ruleForm.dayOfWeek"
+                  class="w-full rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink outline-none focus:border-gold"
+                >
+                  @for (day of days; track day.value) {
+                    <option [ngValue]="day.value">{{ day.label }}</option>
+                  }
+                </select>
+              </div>
+  
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label for="rule-start" class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+                    Start time
+                  </label>
+  
+                  <input
+                    id="rule-start"
+                    type="time"
+                    name="startTime"
+                    [(ngModel)]="ruleForm.startTime"
+                    required
+                    class="w-full rounded-xl border border-ink/10 bg-white px-3 py-3 text-sm text-ink outline-none focus:border-gold"
+                  />
+                </div>
+  
+                <div>
+                  <label for="rule-end" class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+                    End time
+                  </label>
+  
+                  <input
+                    id="rule-end"
+                    type="time"
+                    name="endTime"
+                    [(ngModel)]="ruleForm.endTime"
+                    required
+                    class="w-full rounded-xl border border-ink/10 bg-white px-3 py-3 text-sm text-ink outline-none focus:border-gold"
+                  />
+                </div>
+              </div>
+  
+              <label class="flex cursor-pointer items-center gap-3 rounded-xl border border-ink/10 p-3">
+                <input
+                  type="checkbox"
+                  name="isActive"
+                  [(ngModel)]="ruleForm.isActive"
+                  class="h-4 w-4 accent-[#f2a71b]"
+                />
+                <span>
+                  <span class="block text-xs font-semibold text-ink">
+                    Activate this schedule
+                  </span>
+                  <span class="block text-[0.65rem] text-mist">
+                    Inactive rules will not be used for availability.
+                  </span>
+                </span>
+              </label>
+  
+              <button
+                type="submit"
+                [disabled]="savingRule()"
+                class="btn-gold flex w-full items-center justify-center gap-2 px-4 py-1.5 text-xs disabled:opacity-50"
+              >
+                <span class="material-icons text-base">add</span>
+                {{ savingRule() ? 'Saving schedule...' : 'Add working hours' }}
+              </button>
+            </form>
+  
+            <div class="mt-7 border-t border-ink/10 pt-5">
+              <div class="mb-4 flex items-center justify-between">
+                <h3 class="font-display text-xs font-bold text-ink">Your weekly schedule</h3>
+                <span class="text-[0.65rem] text-mist">
+                  {{ rules().length }} {{ rules().length === 1 ? 'rule' : 'rules' }}
+                </span>
+              </div>
+  
+              @if (rules().length === 0) {
+                <div class="rounded-xl border border-dashed border-ink/10 px-4 py-8 text-center">
+                  <span class="material-icons text-3xl text-ink/20">event_busy</span>
+                  <p class="mt-2 text-xs text-mist">
+                    You haven't configured your working hours yet.
+                  </p>
+                </div>
+              } @else {
+                <div class="space-y-3">
+                  @for (rule of rules(); track rule.id) {
+                    <div class="flex items-center justify-between gap-3 rounded-xl bg-ink/5 p-4">
+                      <div class="min-w-0">
+                        <p class="text-xs font-semibold text-ink">
+                          {{ dayName(rule.dayOfWeek) }}
+                        </p>
+  
+                        <p class="mt-1 text-xs text-mist">
+                          {{ formatMinutes(rule.startMinute) }}
+                          –
+                          {{ formatMinutes(rule.endMinute) }}
+                        </p>
+  
+                        <span
+                          class="mt-2 inline-flex rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase"
+                          [class]="rule.isActive ? 'bg-gold/10 text-gold-dark' : 'bg-ink/5 text-mist'"
+                        >
+                          {{ rule.isActive ? 'Active' : 'Inactive' }}
+                        </span>
+                      </div>
+  
+                      <button
+                        type="button"
+                        (click)="deleteRule(rule)"
+                        [disabled]="deletingId() !== null"
+                        title="Delete schedule"
+                        aria-label="Delete schedule"
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-500/20 text-red-500 transition hover:bg-red-500/5 disabled:opacity-50"
+                      >
+                        <span class="material-icons text-lg">delete_outline</span>
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+  
+          <!-- Special availability -->
+          <section class="card bg-white p-4 sm:p-5">
+            <div class="mb-6">
+              <div class="flex items-center gap-3">
+                <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-ink/5">
+                  <span class="material-icons text-ink/70">event_note</span>
+                </div>
+  
+                <div>
+                  <h2 class="font-display text-sm font-bold text-ink">Special availability</h2>
+                  <p class="text-[0.65rem] text-mist">
+                    Block dates or add extra available periods
+                  </p>
+                </div>
+              </div>
+            </div>
+  
+            <form (ngSubmit)="addException()" class="space-y-4">
+              <div>
+                <label for="exc-type" class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+                  Exception type
+                </label>
+  
+                <select
+                  id="exc-type"
+                  name="isAvailable"
+                  [(ngModel)]="exceptionForm.isAvailable"
+                  class="w-full rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink outline-none focus:border-gold"
+                >
+                  <option [ngValue]="false">Unavailable — block this period</option>
+                  <option [ngValue]="true">Available — add extra availability</option>
+                </select>
+              </div>
+  
+              <div>
+                <label for="exc-start" class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+                  Start date and time
+                </label>
+  
+                <input
+                  id="exc-start"
+                  type="datetime-local"
+                  name="startAt"
+                  [(ngModel)]="exceptionForm.startAt"
+                  required
+                  class="w-full rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink outline-none focus:border-gold"
+                />
+              </div>
+  
+              <div>
+                <label for="exc-end" class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+                  End date and time
+                </label>
+  
+                <input
+                  id="exc-end"
+                  type="datetime-local"
+                  name="endAt"
+                  [(ngModel)]="exceptionForm.endAt"
+                  required
+                  class="w-full rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink outline-none focus:border-gold"
+                />
+              </div>
+  
+              <div>
+                <label for="exc-reason" class="mb-2 block text-[0.65rem] font-semibold uppercase tracking-wider text-mist">
+                  Reason (optional)
+                </label>
+  
+                <input
+                  id="exc-reason"
+                  type="text"
+                  name="reason"
+                  [(ngModel)]="exceptionForm.reason"
+                  maxlength="250"
+                  placeholder="e.g. Personal commitment, public holiday..."
+                  class="w-full rounded-xl border border-ink/10 bg-white px-4 py-3 text-sm text-ink outline-none placeholder:text-mist/60 focus:border-gold"
+                />
+              </div>
+  
+              <button
+                type="submit"
+                [disabled]="savingException()"
+                class="btn-gold flex w-full items-center justify-center gap-2 px-4 py-1.5 text-xs disabled:opacity-50"
+              >
+                <span class="material-icons text-base">add_circle</span>
+                {{ savingException() ? 'Saving exception...' : 'Add exception' }}
+              </button>
+            </form>
+  
+            <div class="mt-7 border-t border-ink/10 pt-5">
+              <div class="mb-4 flex items-center justify-between">
+                <h3 class="font-display text-xs font-bold text-ink">Your exceptions</h3>
+                <span class="text-[0.65rem] text-mist">
+                  {{ exceptions().length }} {{ exceptions().length === 1 ? 'entry' : 'entries' }}
+                </span>
+              </div>
+  
+              @if (exceptions().length === 0) {
+                <div class="rounded-xl border border-dashed border-ink/10 px-4 py-8 text-center">
+                  <span class="material-icons text-3xl text-ink/20">event_available</span>
+                  <p class="mt-2 text-xs text-mist">
+                    No special availability exceptions.
+                  </p>
+                </div>
+              } @else {
+                <div class="space-y-3">
+                  @for (exception of exceptions(); track exception.id) {
+                    <div class="flex items-start justify-between gap-3 rounded-xl bg-ink/5 p-4">
+                      <div class="min-w-0">
+                        <span
+                          class="inline-flex rounded-full px-2.5 py-1 text-[0.65rem] font-bold uppercase"
+                          [class]="exception.isAvailable ? 'bg-gold/10 text-gold-dark' : 'bg-red-500/5 text-red-500'"
+                        >
+                          {{ exception.isAvailable ? 'Extra availability' : 'Blocked period' }}
+                        </span>
+  
+                        <p class="mt-3 text-xs font-semibold text-ink">
+                          {{ exception.startAt | date: 'medium' : 'Africa/Nairobi' }}
+                        </p>
+  
+                        <p class="mt-1 text-[0.65rem] text-mist">
+                          Until {{ exception.endAt | date: 'medium' : 'Africa/Nairobi' }}
+                        </p>
+  
+                        @if (exception.reason) {
+                          <p class="mt-2 text-[0.65rem] text-mist">
+                            {{ exception.reason }}
+                          </p>
+                        }
+                      </div>
+  
+                      <button
+                        type="button"
+                        (click)="deleteException(exception)"
+                        [disabled]="deletingId() !== null"
+                        title="Delete exception"
+                        aria-label="Delete exception"
+                        class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-red-500/20 text-red-500 transition hover:bg-red-500/5 disabled:opacity-50"
+                      >
+                        <span class="material-icons text-lg">delete_outline</span>
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+        </div>
+      }
+    </section>
+  
+    <!-- ==================== RIGHT RAIL ==================== -->
+    <aside class="hidden lg:block">
+      <div class="sticky top-20 space-y-4">
+  
+        <!-- Trending creators card -->
+        <div class="card bg-white p-4">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="font-display text-sm font-bold text-ink">
+              Trending creators
+            </h2>
+            <a
+              routerLink="/discover"
+              class="text-[0.7rem] font-semibold text-gold-dark hover:underline"
+            >
+              See all
+            </a>
+          </div>
+  
+          <ul class="space-y-3">
+            @for (c of creators(); track c.id) {
+              <li class="flex items-center gap-3">
+                <ft-avatar
+                  [src]="c.avatarUrl"
+                  [name]="c.displayName"
+                  [size]="40"
+                />
+                <div class="min-w-0 flex-1">
+                  <a
+                    [routerLink]="['/creator', c.handle]"
+                    class="flex items-center gap-1 text-xs font-semibold hover:underline"
+                  >
+                    <span class="truncate">{{ c.displayName }}</span>
+                    @if (c.verified) {
+                      <ft-verified />
+                    }
+                  </a>
+                  <p class="text-[0.65rem] text-mist">
+                    {{ c.followerCount }} followers
+                  </p>
+                </div>
+                <button
+                  class="btn-dark whitespace-nowrap px-3 py-1.5 text-[0.65rem]"
+                  (click)="follow(c)"
+                >
+                  {{ c.isFollowing ? 'Following' : 'Follow' }}
+                </button>
+              </li>
+            } @empty {
+              <li class="text-xs text-mist">
+                Creators will appear here as they join.
+              </li>
+            }
+          </ul>
+        </div>
+  
+        <!-- Popular posts card (per design) -->
+        <div class="card bg-white p-4">
+          <div class="mb-4 flex items-center justify-between">
+            <h2 class="font-display text-sm font-bold text-ink">
+              Popular posts
+            </h2>
+            <a
+              routerLink="/discover"
+              class="text-[0.7rem] font-semibold text-gold-dark hover:underline"
+            >
+              See all
+            </a>
+          </div>
+          <ul class="space-y-3 text-xs text-mist">
+            <li class="flex items-center gap-2">
+              <span class="text-gold">●</span>
+              <span>Graduation at Chuka University</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="text-gold">●</span>
+              <span>Campus Vibes 2024</span>
+            </li>
+            <li class="flex items-center gap-2">
+              <span class="text-gold">●</span>
+              <span>Studio Setup: Vintage</span>
+            </li>
+          </ul>
+        </div>
+  
+        <!-- Finetake campaign card -->
+        <div class="card bg-gradient-to-br from-gold/20 to-gold/5 p-4">
+          <h3 class="font-display text-xs font-bold text-ink">
+            #FinetakeStories
+          </h3>
+          <p class="mt-1 text-[0.65rem] text-ink/70">
+            Share your graduation, campus, or studio moments.
+          </p>
+          <a
+            routerLink="/create"
+            class="btn-gold mt-3 inline-block px-4 py-1.5 text-[0.65rem]"
+          >
+            Share your story
+          </a>
+        </div>
+      </div>
+    </aside>
+  </div>

@@ -7,7 +7,11 @@
     </a>
     <p class="px-3 text-[0.7rem] text-mist">Capture. Edit. Print. Keep.</p>
 
-    <nav class="mt-8 flex flex-col gap-1" aria-label="Main">
+    <!-- Scrollable nav: flex-1 + min-h-0 lets it shrink and scroll -->
+    <nav
+      class="mt-8 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
+      aria-label="Main"
+    >
       @for (n of nav(); track n.path) {
         <a
           [routerLink]="n.path"
@@ -16,7 +20,7 @@
           class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-white/80 transition hover:bg-ink-2 hover:text-white"
         >
           <!-- Use Material Icons in the sidebar to match the badge -->
-          <span class="material-icons text-[18px]">{{ n.icon }}</span> 
+          <span class="material-icons text-[18px]">{{ n.icon }}</span>
           {{ n.label }}
         </a>
       }
@@ -26,7 +30,7 @@
       <span class="material-icons text-[18px]">add</span> Create a post
     </a>
 
-    <div class="mt-auto">
+    <div class="mt-4">
       @if (auth.user(); as u) {
         <div class="flex items-center gap-3 rounded-xl bg-ink-2 p-3">
           <ft-avatar [name]="u.displayName" [size]="36" />
@@ -121,7 +125,7 @@
         [routerLinkActiveOptions]="{ exact: n.path === '/' }"
         class="flex flex-col items-center gap-0.5 py-2.5 text-[0.65rem] text-white/70"
       >
-        <span class="material-icons text-[22px]">{{ n.icon }}</span> 
+        <span class="material-icons text-[22px]">{{ n.icon }}</span>
         {{ n.label }}
       </a>
     }

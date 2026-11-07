@@ -110,3 +110,155 @@ export interface DmSocketSendPayload {
   tempId?: string | null; // optional client temp id for local optimistic UI
   attachments?: MessageAttachment[];
 }
+
+export type PhotographyServiceStatus =
+  | 'DRAFT'
+  | 'PUBLISHED'
+  | 'ARCHIVED';
+
+export type BookingStatus =
+  | 'PENDING'
+  | 'ACCEPTED'
+  | 'AWAITING_PAYMENT'
+  | 'CONFIRMED'
+  | 'IN_PROGRESS'
+  | 'COMPLETED'
+  | 'REJECTED'
+  | 'CANCELLED'
+  | 'EXPIRED';
+
+export interface PhotographyServicePackage {
+  id: string;
+  serviceId: string;
+  name: string;
+  description: string | null;
+  priceKes: number;
+  depositKes: number | null;
+  durationMinutes: number;
+  maxEditedPhotos: number;
+  includesTravel: boolean;
+  deliverables: string[];
+  isActive: boolean;
+}
+
+export interface PhotographyService {
+  id: string;
+  ownerId: string;
+  title: string;
+  description: string;
+  category: string;
+  location: string | null;
+  status: PhotographyServiceStatus;
+  createdAt: string;
+  updatedAt: string;
+  packages?: PhotographyServicePackage[];
+  owner?: {
+    id: string;
+    handle: string;
+    displayName: string;
+    verified: boolean;
+  };
+  _count?: {
+    bookings: number;
+  };
+}
+
+export interface AvailabilityRule {
+  id: string;
+  dayOfWeek: number; // 0 = Sunday ... 6 = Saturday
+  startMinute: number; // minutes from midnight
+  endMinute: number;
+  isActive: boolean;
+}
+
+export interface AvailabilityException {
+  id: string;
+  startAt: string; // ISO 8601
+  endAt: string; // ISO 8601
+  isAvailable: boolean;
+  reason?: string | null;
+}
+
+export interface PhotographerAvailability {
+  serviceId: string;
+  timezone: string;
+  range: {
+    from: string;
+    to: string;
+  };
+  weeklyRules: AvailabilityRule[];
+  exceptions: AvailabilityException[];
+}
+
+export interface Booking {
+  id: string;
+  reference: string;
+  customerId: string;
+  photographerId: string;
+  serviceId: string;
+  packageId: string | null;
+  status: BookingStatus;
+  eventTitle: string;
+  eventDetails: string | null;
+  location: string;
+  startAt: string;
+  endAt: string;
+  timezone: string;
+  totalAmountKes: number;
+  depositKes: number;
+  amountPaidKes: number;
+  customerNotes: string | null;
+  photographerNotes: string | null;
+  expiresAt: string | null;
+  acceptedAt: string | null;
+  confirmedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+
+  service?: Pick<
+    PhotographyService,
+    'id' | 'title' | 'category' | 'location'
+  >;
+
+  package?: Pick<
+    PhotographyServicePackage,
+    'id' | 'name' | 'durationMinutes'
+  > | null;
+
+  customer?: {
+    id: string;
+    handle: string;
+    displayName: string;
+  };
+
+  photographer?: {
+    id: string;
+    handle: string;
+    displayName: string;
+  };
+
+  history?: {
+    id: string;
+    fromStatus: BookingStatus | null;
+    toStatus: BookingStatus;
+    reason: string | null;
+    createdAt: string;
+  }[];
+}
+
+export interface CreateBookingRequest {
+  serviceId: string;
+  packageId: string;
+  startAt: string;
+  eventTitle: string;
+  eventDetails?: string;
+  location: string;
+  customerNotes?: string;
+}
+
+export interface BookingPage {
+  items: Booking[];
+  nextCursor: string | null;
+}

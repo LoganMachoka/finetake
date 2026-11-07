@@ -74,6 +74,8 @@ enum PaymentStatus {
 
 enum PaymentPurpose {
   PHOTO_PURCHASE
+  BOOKING_DEPOSIT
+  BOOKING_FULL_PAYMENT
 }
 
 enum LedgerType {
@@ -136,6 +138,29 @@ enum ConversationMessageType {
   SYSTEM
 }
 
+enum PhotographyServiceStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum BookingStatus {
+  PENDING
+  ACCEPTED
+  AWAITING_PAYMENT
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+
+enum BookingPaymentType {
+  DEPOSIT
+  FULL_PAYMENT
+}
+
 // ---------------------------------------------------------------------------
 // User
 // ---------------------------------------------------------------------------
@@ -160,7 +185,7 @@ model User {
   updatedAt     DateTime    @updatedAt
   deletedAt     DateTime?
 
-  notifications            Notification[]            @relation("UserNotifications")
+  notifications            Notification[]                      @relation("UserNotifications")
   refreshTokens            RefreshToken[]
   posts                    Post[]
   comments                 Comment[]
@@ -169,13 +194,19 @@ model User {
   galleries                Gallery[]
   purchases                PhotoPurchase[]
   payments                 Payment[]
-  followers                Follow[]                  @relation("following")
-  following                Follow[]                  @relation("follower")
+  followers                Follow[]                            @relation("following")
+  following                Follow[]                            @relation("follower")
   assets                   MediaAsset[]
   stories                  Story[]
   storyViews               StoryView[]
   conversationParticipants ConversationParticipant[]
   sentConversationMessages ConversationMessage[]
+  photographyServices      PhotographyService[]
+  photographyBookings      Booking[]                           @relation("BookingCustomer")
+  photographerBookings     Booking[]                           @relation("BookingPhotographer")
+  availabilityRules        PhotographerAvailabilityRule[]
+  availabilityExceptions   PhotographerAvailabilityException[]
+  bookingStatusChanges     BookingStatusHistory[]
 
   @@index([status, createdAt(sort: Desc)])
   @@index([deletedAt])
@@ -419,6 +450,8 @@ model Payment {
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
   completedAt       DateTime?
+  bookingId         String?        @db.Uuid
+  booking           Booking?       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   user     User           @relation(fields: [userId], references: [id], onDelete: Restrict)
   photo    Photo?         @relation(fields: [photoId], references: [id], onDelete: Restrict)
@@ -432,6 +465,7 @@ model Payment {
   @@index([userId, createdAt(sort: Desc)])
   @@index([photoId])
   @@index([merchantRequestId])
+  @@index([bookingId])
 }
 
 model PhotoPurchase {
@@ -582,18 +616,18 @@ model NotificationOutbox {
 // ---------------------------------------------------------------------------
 
 model Conversation {
-  id            String   @id @default(uuid()) @db.Uuid
-  isGroup       Boolean  @default(false)
-  title         String?  @db.VarChar(120)
-  oneOnOneKey   String?  @unique
+  id          String  @id @default(uuid()) @db.Uuid
+  isGroup     Boolean @default(false)
+  title       String? @db.VarChar(120)
+  oneOnOneKey String? @unique
 
   // Denormalized; updated in the same transaction as message insert so
   // ORDER BY lastMessageAt DESC is index-only.
   lastMessageAt DateTime?
-  lastMessageId String?  @db.Uuid
+  lastMessageId String?   @db.Uuid
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   participants ConversationParticipant[]
   messages     ConversationMessage[]
@@ -650,4 +684,159 @@ model ConversationMessage {
   // Fast cursor pagination on the message list.
   @@index([conversationId, isDeleted, createdAt(sort: Desc), id])
   @@map("conversation_messages")
+}
+
+// ============================================================
+// PHOTOGRAPHY SERVICES
+// ============================================================
+
+model PhotographyService {
+  id          String                   @id @default(uuid()) @db.Uuid
+  ownerId     String                   @db.Uuid
+  title       String                   @db.VarChar(120)
+  description String                   @db.VarChar(2000)
+  category    String                   @db.VarChar(60)
+  location    String?                  @db.VarChar(120)
+  status      PhotographyServiceStatus @default(DRAFT)
+  createdAt   DateTime                 @default(now())
+  updatedAt   DateTime                 @updatedAt
+  deletedAt   DateTime?
+
+  owner    User                        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  packages PhotographyServicePackage[]
+  bookings Booking[]
+
+  @@index([ownerId, status, createdAt(sort: Desc)])
+  @@index([status, category, createdAt(sort: Desc)])
+  @@index([deletedAt])
+}
+
+model PhotographyServicePackage {
+  id              String   @id @default(uuid()) @db.Uuid
+  serviceId       String   @db.Uuid
+  name            String   @db.VarChar(100)
+  description     String?  @db.VarChar(1000)
+  priceKes        Int
+  depositKes      Int?
+  durationMinutes Int
+  maxEditedPhotos Int      @default(0)
+  includesTravel  Boolean  @default(false)
+  deliverables    String[] @default([])
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  service  PhotographyService @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  @@index([serviceId, isActive])
+}
+
+// ============================================================
+// PHOTOGRAPHER AVAILABILITY
+// ============================================================
+
+model PhotographerAvailabilityRule {
+  id          String   @id @default(uuid()) @db.Uuid
+  ownerId     String   @db.Uuid
+  dayOfWeek   Int
+  startMinute Int
+  endMinute   Int
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, dayOfWeek])
+  @@index([ownerId, isActive])
+}
+
+model PhotographerAvailabilityException {
+  id          String   @id @default(uuid()) @db.Uuid
+  ownerId     String   @db.Uuid
+  startAt     DateTime
+  endAt       DateTime
+  isAvailable Boolean  @default(false)
+  reason      String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, startAt, endAt])
+}
+
+// ============================================================
+// BOOKINGS
+// ============================================================
+
+model Booking {
+  id        String @id @default(uuid()) @db.Uuid
+  reference String @unique @db.VarChar(30)
+
+  customerId     String  @db.Uuid
+  photographerId String  @db.Uuid
+  serviceId      String  @db.Uuid
+  packageId      String? @db.Uuid
+
+  status BookingStatus @default(PENDING)
+
+  eventTitle   String  @db.VarChar(150)
+  eventDetails String? @db.VarChar(2000)
+  location     String  @db.VarChar(200)
+
+  startAt DateTime
+  endAt   DateTime
+
+  timezone String @default("Africa/Nairobi") @db.VarChar(64)
+
+  totalAmountKes Int
+  depositKes     Int
+  amountPaidKes  Int @default(0)
+
+  customerNotes     String? @db.VarChar(1000)
+  photographerNotes String? @db.VarChar(1000)
+
+  expiresAt   DateTime?
+  acceptedAt  DateTime?
+  confirmedAt DateTime?
+  completedAt DateTime?
+  cancelledAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  customer User @relation("BookingCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+
+  photographer User @relation("BookingPhotographer", fields: [photographerId], references: [id], onDelete: Restrict)
+
+  service PhotographyService @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  package PhotographyServicePackage? @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
+  payments Payment[]
+  history  BookingStatusHistory[]
+
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([photographerId, status, startAt])
+  @@index([serviceId])
+  @@index([status, expiresAt])
+  @@index([startAt, endAt])
+}
+
+model BookingStatusHistory {
+  id          String         @id @default(uuid()) @db.Uuid
+  bookingId   String         @db.Uuid
+  changedById String         @db.Uuid
+  fromStatus  BookingStatus?
+  toStatus    BookingStatus
+  reason      String?        @db.VarChar(500)
+  createdAt   DateTime       @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  changedBy User @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, createdAt])
+  @@index([changedById, createdAt])
 }
