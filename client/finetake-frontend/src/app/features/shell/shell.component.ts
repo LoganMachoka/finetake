@@ -59,6 +59,16 @@ export class ShellComponent {
           icon: 'camera' 
         },
         {
+          path: '/photographer/services/new',
+          label: 'Create service',
+          icon: 'add_business',
+        },
+        {
+          path: '/photographer/services',
+          label: 'My services',
+          icon: 'business_center',
+        },
+        {
           path: '/photographer/bookings',
           label: 'Booking requests',
           icon: 'calendar_month',

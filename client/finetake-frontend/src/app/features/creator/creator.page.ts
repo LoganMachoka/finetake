@@ -1,4 +1,4 @@
-
+import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -13,7 +13,7 @@ import {
   tap,
 } from 'rxjs';
 
-import { Creator, GalleryRow, Post } from '../../core/models/models';
+import { Creator, GalleryRow, PhotographyService, Post } from '../../core/models/models';
 import { Toast } from '../../core/services/toast.service';
 import { IconComponent } from '../../shared/icon.component';
 import {
@@ -25,11 +25,14 @@ import {
 import { PostCardComponent } from '../feed/post-card.component';
 import { Api } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
+import { BookingService } from '../../core/services/booking.service';
+
 
 @Component({
   selector: 'ft-creator',
   standalone: true,
   imports: [
+    CommonModule,
     RouterLink,
     PostCardComponent,
     AvatarComponent,
@@ -48,16 +51,21 @@ export class CreatorPage {
   private readonly router = inject(Router);
   private readonly toast = inject(Toast);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly bookingService = inject(BookingService);
 
   // State
   readonly c = signal<Creator | null>(null);
   readonly notFound = signal(false);
-  readonly tab = signal<'posts' | 'galleries'>('posts');
+  readonly tab = signal<'posts' | 'galleries' | 'services'>('posts');
   readonly posts = signal<Post[]>([]);
   readonly cursor = signal<string | null>(null);
   readonly loading = signal(false);
   readonly followLoading = signal(false);
   readonly galleries = signal<GalleryRow[]>([]);
+
+  readonly services = signal<PhotographyService[]>([]);
+  readonly servicesLoading = signal(false);
+  readonly servicesError = signal(false);
 
   /** Emits when the viewport sentinel asks for the next page. */
   private readonly nextPage$ = new Subject<void>();
@@ -96,6 +104,29 @@ export class CreatorPage {
         takeUntilDestroyed(),
       )
       .subscribe((page) => this.galleries.set(page.items));
+
+    // Published photography services
+    handle$
+      .pipe(
+        tap(() => {
+          this.services.set([]);
+          this.servicesLoading.set(true);
+          this.servicesError.set(false);
+        }),
+        switchMap((handle) =>
+          this.bookingService.getCreatorServices(handle).pipe(
+            catchError(() => {
+              this.servicesError.set(true);
+              return EMPTY;
+            }),
+            finalize(() => this.servicesLoading.set(false)),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((services) => {
+        this.services.set(services);
+      });
 
     // Posts: first page and pagination
     handle$
@@ -193,5 +224,25 @@ export class CreatorPage {
           this.toast.error(e);
         },
       });
+  }
+
+  getStartingPrice(service: PhotographyService): number | null {
+    const activePackages = (service.packages ?? []).filter(
+      (pkg) => pkg.isActive,
+    );
+
+    if (!activePackages.length) return null;
+
+    return Math.min(...activePackages.map((pkg) => pkg.priceKes));
+  }
+
+  getActivePackageCount(service: PhotographyService): number {
+    return (service.packages ?? []).filter(
+      (pkg) => pkg.isActive,
+    ).length;
+  }
+
+  viewPhotographyService(service: PhotographyService): void {
+    void this.router.navigate(['/services', service.id]);
   }
 }

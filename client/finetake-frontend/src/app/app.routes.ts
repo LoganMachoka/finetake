@@ -176,6 +176,33 @@ export const routes: Routes = [
             './features/bookings/pages/photographer-availability/photographer-availability.component'
           ).then((m) => m.PhotographerAvailabilityComponent),
       },
+
+      {
+        path: 'photographer/services/new',
+        canActivate: [authGuard, photographerGuard],
+        loadComponent: () =>
+          import(
+            './features/photographer-services/create-service.component'
+          ).then((m) => m.CreateServiceComponent),
+      },
+
+      {
+        path: 'photographer/services',
+        canActivate: [authGuard, photographerGuard],
+        loadComponent: () =>
+          import(
+            './features/photographer-services/my-services/my-services.component'
+          ).then((m) => m.MyServicesComponent),
+      },
+
+      {
+        path: 'photographer/services/:id/edit',
+        canActivate: [authGuard, photographerGuard],
+        loadComponent: () =>
+          import(
+            './features/photographer-services/edit-service/edit-service.component'
+          ).then((m) => m.EditServiceComponent),
+      },
     ],
   },
   { path: '**', redirectTo: '' },

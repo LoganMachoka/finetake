@@ -1,3 +1,4 @@
+// service-detail.component.ts
 import {
   Component,
   DestroyRef,

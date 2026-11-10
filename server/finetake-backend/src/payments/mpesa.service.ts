@@ -279,6 +279,21 @@ export class MpesaService {
     const password = this.password(timestamp);
     const token = await this.accessToken();
 
+    const callbackUrl = this.callbackUrl();
+const requestBody = JSON.stringify({
+  BusinessShortCode: shortcode,
+  Password: password,
+  Timestamp: timestamp,
+  TransactionType: 'CustomerPayBillOnline',
+  Amount: amountKes,
+  PartyA: normalizedPhone,
+  PartyB: shortcode,
+  PhoneNumber: normalizedPhone,
+  CallBackURL: callbackUrl,
+  AccountReference: accountReference,
+  TransactionDesc: transactionDescription,
+});
+
     let response: Response;
 
     try {
@@ -291,19 +306,7 @@ export class MpesaService {
             'Content-Type': 'application/json',
             Accept: 'application/json',
           },
-          body: JSON.stringify({
-            BusinessShortCode: shortcode,
-            Password: password,
-            Timestamp: timestamp,
-            TransactionType: 'CustomerPayBillOnline',
-            Amount: amountKes,
-            PartyA: normalizedPhone,
-            PartyB: shortcode,
-            PhoneNumber: normalizedPhone,
-            CallBackURL: this.callbackUrl(),
-            AccountReference: accountReference,
-            TransactionDesc: transactionDescription,
-          }),
+          body: requestBody,
           signal: AbortSignal.timeout(this.requestTimeoutMs),
         },
       );
@@ -339,8 +342,15 @@ export class MpesaService {
       !response.ok ||
       String(payload.ResponseCode ?? '') !== '0'
     ) {
-      this.logger.warn(
-        `M-Pesa STK request rejected (HTTP ${response.status}, response code ${String(payload.ResponseCode ?? 'missing')})`,
+      const str = (v: unknown) => (typeof v === 'string' ? v : 'n/a');
+
+      this.logger.error(
+        `M-Pesa STK rejected: http=${response.status} ` +
+          `errorCode=${str(payload.errorCode)} ` +
+          `errorMessage="${str(payload.errorMessage)}" ` +
+          `responseCode=${String(payload.ResponseCode ?? 'missing')} ` +
+          `partyB=${shortcode} callbackHost=${new URL(callbackUrl).host} ` +
+          `amount=${amountKes} env=${this.get('MPESA_ENV')}`,
       );
 
       throw new BadGatewayException({

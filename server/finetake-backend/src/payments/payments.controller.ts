@@ -49,7 +49,16 @@ export class PaymentsController {
     @Req() req: Request & { user: AuthUser },
     @Body() dto: PayForPhotoDto,
   ) {
-    return this.payments.payForPhoto(req.user, dto);
+    this.logger.log(`payForPhoto reached controller (user ${req.user?.id})`);
+
+    try {
+      return await this.payments.payForPhoto(req.user, dto);
+    } catch (error: unknown) {
+      this.logger.error(
+        `payForPhoto failed: ${error instanceof Error ? error.stack : String(error)}`,
+      );
+      throw error;
+    }
   }
 
   @Get(':id')

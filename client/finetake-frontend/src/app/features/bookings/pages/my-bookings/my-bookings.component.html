@@ -1,265 +1,163 @@
 <!-- my-bookings.component.html -->
-<!-- Main layout: center bookings + right rail -->
-<div class="mx-auto grid max-w-7xl gap-6 text-sm lg:grid-cols-[1fr_320px]">
+<!-- Main layout: centered bookings -->
+<div class="mx-auto max-w-4xl text-sm">
 
-    <!-- ==================== CENTER BOOKINGS ==================== -->
-    <section class="min-w-0">
-  
-      <!-- Header -->
-      <div class="flex flex-col justify-between gap-4 pt-4 sm:flex-row sm:items-end">
-        <div>
-          <p class="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
-            Your photography sessions
-          </p>
-          <h1 class="font-display text-3xl font-bold text-ink sm:text-4xl">
-            My bookings
-          </h1>
-          <p class="mt-2 text-sm text-mist">
-            Track your booking requests and manage your photography sessions.
-          </p>
-        </div>
-  
-        <a
-          routerLink="/services"
-          class="btn-gold inline-flex shrink-0 items-center justify-center gap-2 px-4 py-1.5 text-xs"
-        >
-          <span class="material-icons text-base">add</span>
-          Find a photographer
-        </a>
+  <!-- ==================== CENTER BOOKINGS ==================== -->
+  <section class="min-w-0">
+
+    <!-- Header -->
+    <div class="flex flex-col justify-between gap-4 pt-4 sm:flex-row sm:items-end">
+      <div>
+        <p class="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-gold">
+          Your photography sessions
+        </p>
+        <h1 class="font-display text-3xl font-bold text-ink sm:text-4xl">
+          My bookings
+        </h1>
+        <p class="mt-2 text-sm text-mist">
+          Track your booking requests and manage your photography sessions.
+        </p>
       </div>
-  
-      <!-- Section tabs (horizontal scroll on mobile) -->
-      <div
-        class="-mx-4 mb-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-2 pt-4 [scrollbar-width:none] lg:mx-0 lg:px-0"
-        role="tablist"
-        aria-label="Booking filters"
+
+      <a
+        routerLink="/services"
+        class="btn-gold inline-flex shrink-0 items-center justify-center gap-2 px-4 py-1.5 text-xs"
       >
-        @for (filter of filters; track filter.value) {
-          <button
-            role="tab"
-            [attr.aria-selected]="activeFilter() === filter.value"
-            (click)="setFilter(filter.value)"
-            class="shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition"
-            [class]="
-              activeFilter() === filter.value
-                ? 'bg-gold text-ink'
-                : 'bg-white text-ink/70 ring-1 ring-ink/10 hover:bg-ink/5'
-            "
+        <span class="material-icons text-base">add</span>
+        Find a photographer
+      </a>
+    </div>
+
+    <!-- Section tabs (horizontal scroll on mobile) -->
+    <div
+      class="-mx-4 mb-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-2 pt-4 [scrollbar-width:none] lg:mx-0 lg:px-0"
+      role="tablist"
+      aria-label="Booking filters"
+    >
+      @for (filter of filters; track filter.value) {
+        <button
+          role="tab"
+          [attr.aria-selected]="activeFilter() === filter.value"
+          (click)="setFilter(filter.value)"
+          class="shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition"
+          [class]="
+            activeFilter() === filter.value
+              ? 'bg-gold text-ink'
+              : 'bg-white text-ink/70 ring-1 ring-ink/10 hover:bg-ink/5'
+          "
+        >
+          {{ filter.label }}
+        </button>
+      }
+    </div>
+
+    <!-- Bookings -->
+    <div class="space-y-5">
+      @if (loading()) {
+        <div class="card h-80 animate-pulse bg-white/60"></div>
+        <div class="card h-80 animate-pulse bg-white/60"></div>
+      } @else if (filteredBookings().length === 0) {
+        <div class="card bg-white">
+          <ft-empty
+            title="No bookings found"
+            hint="There are no bookings in this category yet."
           >
-            {{ filter.label }}
-          </button>
-        }
-      </div>
-  
-      <!-- Bookings -->
-      <div class="space-y-5">
-        @if (loading()) {
-          <div class="card h-80 animate-pulse bg-white/60"></div>
-          <div class="card h-80 animate-pulse bg-white/60"></div>
-        } @else if (filteredBookings().length === 0) {
-          <div class="card bg-white">
-            <ft-empty
-              title="No bookings found"
-              hint="There are no bookings in this category yet."
+            <a
+              routerLink="/services"
+              class="btn-gold mt-4 inline-block text-xs"
             >
-              <a
-                routerLink="/services"
-                class="btn-gold mt-4 inline-block text-xs"
-              >
-                Explore photography services
-              </a>
-            </ft-empty>
-          </div>
-        } @else {
-          @for (booking of filteredBookings(); track trackById($index, booking)) {
-            <article class="card bg-white p-4">
-              <div class="flex flex-col justify-between gap-4 sm:flex-row">
-                <div class="min-w-0">
-                  <div class="mb-3 flex flex-wrap items-center gap-2">
-                    <span
-                      class="rounded-full px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wider ring-1"
-                      [class]="statusClass(booking.status)"
-                    >
-                      {{ statusLabel(booking.status) }}
-                    </span>
-                    <span class="text-[0.65rem] text-mist">
-                      Booking #{{ booking.id.slice(0, 8) }}
-                    </span>
-                  </div>
-  
-                  <h2 class="font-display text-sm font-bold text-ink">
-                    {{ serviceTitle(booking) }}
-                  </h2>
-  
-                  <p class="mt-1 text-xs text-mist">
-                    Photographer: {{ photographerName(booking) }}
-                  </p>
-  
-                  <div class="mt-4 grid grid-cols-1 gap-3 text-xs text-mist sm:grid-cols-2">
-                    <div class="flex items-center gap-2">
-                      <span class="material-icons text-base text-gold">calendar_month</span>
-                      {{ booking.startAt | date: 'EEE, d MMM y' : 'Africa/Nairobi' }}
-                    </div>
-  
-                    <div class="flex items-center gap-2">
-                      <span class="material-icons text-base text-gold">schedule</span>
-                      {{ booking.startAt | date: 'shortTime' : 'Africa/Nairobi' }}
-                    </div>
-  
-                    <div class="flex items-center gap-2">
-                      <span class="material-icons text-base text-gold">inventory_2</span>
-                      {{ booking.package?.name || 'Selected package' }}
-                    </div>
-  
-                    <div class="flex items-center gap-2">
-                      <span class="material-icons text-base text-gold">payments</span>
-                      KSh {{ booking.totalAmountKes | number }}
-                    </div>
-                  </div>
+              Explore photography services
+            </a>
+          </ft-empty>
+        </div>
+      } @else {
+        @for (booking of filteredBookings(); track trackById($index, booking)) {
+          <article class="card bg-white p-4">
+            <div class="flex flex-col justify-between gap-4 sm:flex-row">
+              <div class="min-w-0">
+                <div class="mb-3 flex flex-wrap items-center gap-2">
+                  <span
+                    class="rounded-full px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wider ring-1"
+                    [class]="statusClass(booking.status)"
+                  >
+                    {{ statusLabel(booking.status) }}
+                  </span>
+                  <span class="text-[0.65rem] text-mist">
+                    Booking #{{ booking.id.slice(0, 8) }}
+                  </span>
                 </div>
-  
-                <div class="flex shrink-0 flex-row items-center gap-2 sm:flex-col sm:items-end">
-                  @if (['PENDING', 'ACCEPTED', 'CONFIRMED'].includes(booking.status)) {
-                    <button
-                      type="button"
-                      (click)="cancelBooking(booking)"
-                      [disabled]="cancellingId() === booking.id"
-                      class="inline-flex items-center justify-center rounded-full border border-red-500/20 px-4 py-1.5 text-[0.65rem] font-semibold text-red-500 transition hover:bg-red-500/5 disabled:opacity-50"
-                    >
-                      {{ cancellingId() === booking.id ? 'Cancelling...' : 'Cancel booking' }}
-                    </button>
-                  }
+
+                <h2 class="font-display text-sm font-bold text-ink">
+                  {{ serviceTitle(booking) }}
+                </h2>
+
+                <p class="mt-1 text-xs text-mist">
+                  Photographer: {{ photographerName(booking) }}
+                </p>
+
+                <div class="mt-4 grid grid-cols-1 gap-3 text-xs text-mist sm:grid-cols-2">
+                  <div class="flex items-center gap-2">
+                    <span class="material-icons text-base text-gold">calendar_month</span>
+                    {{ booking.startAt | date: 'EEE, d MMM y' : 'Africa/Nairobi' }}
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <span class="material-icons text-base text-gold">schedule</span>
+                    {{ booking.startAt | date: 'shortTime' : 'Africa/Nairobi' }}
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <span class="material-icons text-base text-gold">inventory_2</span>
+                    {{ booking.package?.name || 'Selected package' }}
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <span class="material-icons text-base text-gold">payments</span>
+                    KSh {{ booking.totalAmountKes | number }}
+                  </div>
                 </div>
               </div>
-  
-              @if (booking.customerNotes) {
-                <div class="mt-5 border-t border-ink/10 pt-4">
-                  <p class="text-[0.65rem] font-bold uppercase tracking-wider text-mist">
-                    Your notes
-                  </p>
-                  <p class="mt-2 whitespace-pre-line text-xs leading-6 text-ink/80">
-                    {{ booking.customerNotes }}
-                  </p>
-                </div>
-              }
-            </article>
-          }
-  
-          @if (nextCursor()) {
-            <div class="text-center">
-              <button
-                type="button"
-                (click)="loadBookings(false)"
-                [disabled]="loadingMore()"
-                class="inline-flex items-center justify-center rounded-full border border-ink/10 px-4 py-1.5 text-xs font-semibold text-ink/70 transition hover:bg-ink/5 disabled:opacity-50"
-              >
-                {{ loadingMore() ? 'Loading...' : 'Load more bookings' }}
-              </button>
-            </div>
-          }
-        }
-      </div>
-    </section>
-  
-    <!-- ==================== RIGHT RAIL ==================== -->
-    <aside class="hidden lg:block">
-      <div class="sticky top-20 space-y-4">
-  
-        <!-- Trending creators card -->
-        <div class="card bg-white p-4">
-          <div class="mb-4 flex items-center justify-between">
-            <h2 class="font-display text-sm font-bold text-ink">
-              Trending creators
-            </h2>
-            <a
-              routerLink="/discover"
-              class="text-[0.7rem] font-semibold text-gold-dark hover:underline"
-            >
-              See all
-            </a>
-          </div>
-  
-          <ul class="space-y-3">
-            @for (c of creators(); track c.id) {
-              <li class="flex items-center gap-3">
-                <ft-avatar
-                  [src]="c.avatarUrl"
-                  [name]="c.displayName"
-                  [size]="40"
-                />
-                <div class="min-w-0 flex-1">
-                  <a
-                    [routerLink]="['/creator', c.handle]"
-                    class="flex items-center gap-1 text-xs font-semibold hover:underline"
+
+              <div class="flex shrink-0 flex-row items-center gap-2 sm:flex-col sm:items-end">
+                @if (['PENDING', 'ACCEPTED', 'CONFIRMED'].includes(booking.status)) {
+                  <button
+                    type="button"
+                    (click)="cancelBooking(booking)"
+                    [disabled]="cancellingId() === booking.id"
+                    class="inline-flex items-center justify-center rounded-full border border-red-500/20 px-4 py-1.5 text-[0.65rem] font-semibold text-red-500 transition hover:bg-red-500/5 disabled:opacity-50"
                   >
-                    <span class="truncate">{{ c.displayName }}</span>
-                    @if (c.verified) {
-                      <ft-verified />
-                    }
-                  </a>
-                  <p class="text-[0.65rem] text-mist">
-                    {{ c.followerCount }} followers
-                  </p>
-                </div>
-                <button
-                  class="btn-dark whitespace-nowrap px-3 py-1.5 text-[0.65rem]"
-                  (click)="follow(c)"
-                >
-                  {{ c.isFollowing ? 'Following' : 'Follow' }}
-                </button>
-              </li>
-            } @empty {
-              <li class="text-xs text-mist">
-                Creators will appear here as they join.
-              </li>
+                    {{ cancellingId() === booking.id ? 'Cancelling...' : 'Cancel booking' }}
+                  </button>
+                }
+              </div>
+            </div>
+
+            @if (booking.customerNotes) {
+              <div class="mt-5 border-t border-ink/10 pt-4">
+                <p class="text-[0.65rem] font-bold uppercase tracking-wider text-mist">
+                  Your notes
+                </p>
+                <p class="mt-2 whitespace-pre-line text-xs leading-6 text-ink/80">
+                  {{ booking.customerNotes }}
+                </p>
+              </div>
             }
-          </ul>
-        </div>
-  
-        <!-- Popular posts card (per design) -->
-        <div class="card bg-white p-4">
-          <div class="mb-4 flex items-center justify-between">
-            <h2 class="font-display text-sm font-bold text-ink">
-              Popular posts
-            </h2>
-            <a
-              routerLink="/discover"
-              class="text-[0.7rem] font-semibold text-gold-dark hover:underline"
+          </article>
+        }
+
+        @if (nextCursor()) {
+          <div class="text-center">
+            <button
+              type="button"
+              (click)="loadBookings(false)"
+              [disabled]="loadingMore()"
+              class="inline-flex items-center justify-center rounded-full border border-ink/10 px-4 py-1.5 text-xs font-semibold text-ink/70 transition hover:bg-ink/5 disabled:opacity-50"
             >
-              See all
-            </a>
+              {{ loadingMore() ? 'Loading...' : 'Load more bookings' }}
+            </button>
           </div>
-          <ul class="space-y-3 text-xs text-mist">
-            <li class="flex items-center gap-2">
-              <span class="text-gold">●</span>
-              <span>Graduation at Chuka University</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="text-gold">●</span>
-              <span>Campus Vibes 2024</span>
-            </li>
-            <li class="flex items-center gap-2">
-              <span class="text-gold">●</span>
-              <span>Studio Setup: Vintage</span>
-            </li>
-          </ul>
-        </div>
-  
-        <!-- Finetake campaign card -->
-        <div class="card bg-gradient-to-br from-gold/20 to-gold/5 p-4">
-          <h3 class="font-display text-xs font-bold text-ink">
-            #FinetakeStories
-          </h3>
-          <p class="mt-1 text-[0.65rem] text-ink/70">
-            Share your graduation, campus, or studio moments.
-          </p>
-          <a
-            routerLink="/create"
-            class="btn-gold mt-3 inline-block px-4 py-1.5 text-[0.65rem]"
-          >
-            Share your story
-          </a>
-        </div>
-      </div>
-    </aside>
-  </div>
+        }
+      }
+    </div>
+  </section>
+</div>

@@ -153,6 +153,73 @@ import {
   
       return this.page(rows, pagination.limit);
     }
+
+    // ==========================================================
+// PUBLIC PHOTOGRAPHER SERVICES
+// ==========================================================
+
+async findByCreator(handle: string) {
+  const normalizedHandle = handle.trim().replace(/^@/, '');
+
+  if (!normalizedHandle) {
+    throw new BadRequestException('Photographer handle is required.');
+  }
+
+  return this.prisma.photographyService.findMany({
+    where: {
+      status: PhotographyServiceStatus.PUBLISHED,
+      deletedAt: null,
+
+      owner: {
+        handle: {
+          equals: normalizedHandle,
+          mode: 'insensitive',
+        },
+        status: 'ACTIVE',
+        deletedAt: null,
+      },
+
+      packages: {
+        some: {
+          isActive: true,
+        },
+      },
+    },
+
+    include: {
+      packages: {
+        where: {
+          isActive: true,
+        },
+        orderBy: {
+          priceKes: 'asc',
+        },
+      },
+
+      owner: {
+        select: {
+          id: true,
+          handle: true,
+          displayName: true,
+          verified: true,
+          location: true,
+          avatarAssetId: true,
+        },
+      },
+
+      _count: {
+        select: {
+          bookings: true,
+        },
+      },
+    },
+
+    orderBy: [
+      { createdAt: 'desc' },
+      { id: 'desc' },
+    ],
+  });
+}
   
     // ==========================================================
     // PUBLIC SERVICE DETAILS

@@ -64,6 +64,22 @@ import {
     ) {
       return this.services.findMine(user, pagination);
     }
+
+    // ==========================================================
+// PUBLIC PHOTOGRAPHER SERVICES
+// GET /photography-services/creator/:handle
+// ==========================================================
+
+@Public()
+@Get('creator/:handle')
+@ApiOperation({
+  summary: 'Get published photography services by photographer',
+})
+findByCreator(
+  @Param('handle') handle: string,
+) {
+  return this.services.findByCreator(handle);
+}
   
     // ==========================================================
     // PUBLIC SERVICE DISCOVERY

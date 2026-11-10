@@ -7,8 +7,8 @@ export class CreateGalleryDto {
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(1000) description?: string;
   @ApiPropertyOptional() @IsOptional() @IsString() @MaxLength(120) location?: string;
   @ApiPropertyOptional() @IsOptional() @IsDateString() eventDate?: string;
-  @ApiPropertyOptional({ description: 'KES per photo. Defaults to server DEFAULT_PHOTO_PRICE_KES.' })
-  @IsOptional() @Type(() => Number) @IsInt() @Min(10) @Max(100000) priceKes?: number;
+  @ApiPropertyOptional({ description: 'KES per photo (whole shillings, minimum 1). Defaults to server DEFAULT_PHOTO_PRICE_KES.' })
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) priceKes?: number;
 }
 
 // Every create field becomes optional (validators preserved), plus publish state.

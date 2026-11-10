@@ -11,7 +11,9 @@ import {
   PhotographerAvailability,
   AvailabilityException,
   AvailabilityRule,
+  PhotographyServicePackage,
 } from '../models/models';
+import { map } from 'rxjs';
 
 const B = environment.apiBaseUrl.replace(/\/+$/, '');
 
@@ -201,6 +203,115 @@ export class BookingService {
   deleteAvailabilityException(id: string) {
     return this.http.delete<void>(
       `${B}/availability/me/exceptions/${id}`,
+    );
+  }
+
+  createPhotographyService(payload: {
+    title: string;
+    description: string;
+    category: string;
+    location?: string;
+  }) {
+    return this.http.post<PhotographyService>(
+      `${B}/photography-services`,
+      payload,
+    );
+  }
+  
+  getMyPhotographyServices() {
+    return this.http
+      .get<{ items: PhotographyService[]; nextCursor?: string | null }>(
+        `${B}/photography-services/me`,
+      )
+      .pipe(map((res) => res.items));
+  }
+  
+  updatePhotographyService(
+    id: string,
+    payload: {
+      title?: string;
+      description?: string;
+      category?: string;
+      location?: string;
+    },
+  ) {
+    return this.http.patch<PhotographyService>(
+      `${B}/photography-services/${id}`,
+      payload,
+    );
+  }
+  
+  addPhotographyServicePackage(
+    serviceId: string,
+    payload: {
+      name: string;
+      description?: string;
+      priceKes: number;
+      durationMinutes: number;
+      maxEditedPhotos?: number;
+      includesTravel?: boolean;
+      deliverables?: string[];
+    },
+  ) {
+    return this.http.post<PhotographyServicePackage>(
+      `${B}/photography-services/${serviceId}/packages`,
+      payload,
+    );
+  }
+  
+  publishPhotographyService(id: string) {
+    return this.http.patch<PhotographyService>(
+      `${B}/photography-services/${id}/publish`,
+      {},
+    );
+  }
+  
+  archivePhotographyService(id: string) {
+    return this.http.patch<PhotographyService>(
+      `${B}/photography-services/${id}/archive`,
+      {},
+    );
+  }
+
+  updatePhotographyServicePackage(
+    serviceId: string,
+    packageId: string,
+    payload: {
+      name?: string;
+      description?: string;
+      priceKes?: number;
+      depositKes?: number;
+      durationMinutes?: number;
+      maxEditedPhotos?: number;
+      includesTravel?: boolean;
+      deliverables?: string[];
+      isActive?: boolean;
+    },
+  ) {
+    return this.http.patch<PhotographyServicePackage>(
+      `${B}/photography-services/${serviceId}/packages/${packageId}`,
+      payload,
+    );
+  }
+  
+  deletePhotographyServicePackage(
+    serviceId: string,
+    packageId: string,
+  ) {
+    return this.http.delete<void>(
+      `${B}/photography-services/${serviceId}/packages/${packageId}`,
+    );
+  }
+  
+  getPhotographyService(id: string) {
+    return this.http.get<PhotographyService>(
+      `${B}/photography-services/${id}`,
+    );
+  }
+
+  getCreatorServices(handle: string) {
+    return this.http.get<PhotographyService[]>(
+      `${B}/photography-services/creator/${encodeURIComponent(handle)}`,
     );
   }
 }

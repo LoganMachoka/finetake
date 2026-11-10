@@ -1,4 +1,3 @@
-
 <!-- creator.component.html -->
 <div class="mx-auto max-w-2xl text-sm">
   @if (c(); as c) {
@@ -90,6 +89,20 @@
       >
         Galleries
       </button>
+
+      <button
+        type="button"
+        role="tab"
+        [attr.aria-selected]="tab() === 'services'"
+        (click)="tab.set('services')"
+        class="rounded-full px-4 py-2 text-xs font-semibold"
+        [class]="tab() === 'services' ? 'bg-gold' : 'bg-white ring-1 ring-ink/10'"
+      >
+        Services
+        @if (services().length) {
+          <span class="ml-1">({{ services().length }})</span>
+        }
+      </button>
     </div>
 
     @if (tab() === 'posts') {
@@ -112,7 +125,7 @@
           <div (ftInView)="loadMore()"></div>
         }
       </div>
-    } @else {
+    } @else if (tab() === 'galleries') {
       <div class="grid gap-4 sm:grid-cols-2">
         @for (g of galleries(); track g.id) {
           <a
@@ -138,6 +151,100 @@
           </div>
         }
       </div>
+    } @else {
+      <!-- Loading -->
+      @if (servicesLoading()) {
+        <div class="grid gap-4 sm:grid-cols-2">
+          @for (item of [1, 2]; track item) {
+            <div class="card animate-pulse p-5">
+              <div class="h-5 w-2/3 rounded bg-ink/10"></div>
+              <div class="mt-4 h-3 w-full rounded bg-ink/10"></div>
+              <div class="mt-2 h-3 w-4/5 rounded bg-ink/10"></div>
+              <div class="mt-6 h-10 rounded-lg bg-ink/10"></div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Error -->
+      @else if (servicesError()) {
+        <div class="card p-6 text-center">
+          <ft-empty
+            title="Services could not be loaded"
+            hint="Please try again later."
+          />
+        </div>
+      }
+
+      <!-- Service cards -->
+      @else {
+        <div class="grid gap-4 sm:grid-cols-2">
+          @for (service of services(); track service.id) {
+            <article
+              class="card flex flex-col overflow-hidden p-5 transition hover:ring-gold"
+            >
+              <div class="flex items-start justify-between gap-3">
+                <span
+                  class="rounded-full bg-gold/10 px-3 py-1 text-[0.65rem] font-bold uppercase tracking-wider text-ink"
+                >
+                  {{ service.category }}
+                </span>
+
+                <span class="text-xs text-mist">
+                  {{ getActivePackageCount(service) }}
+                  {{ getActivePackageCount(service) === 1 ? 'package' : 'packages' }}
+                </span>
+              </div>
+
+              <h2 class="mt-4 font-display text-lg font-bold">
+                {{ service.title }}
+              </h2>
+
+              <p class="mt-2 line-clamp-3 text-xs leading-6 text-mist">
+                {{ service.description }}
+              </p>
+
+              @if (service.location) {
+                <p class="mt-3 flex items-center gap-1 text-xs text-mist">
+                  <ft-icon name="pin" [size]="13" />
+                  {{ service.location }}
+                </p>
+              }
+
+              <div class="mt-5 border-t border-ink/10 pt-4">
+                <p class="text-[0.65rem] font-bold uppercase tracking-wider text-mist">
+                  Packages start from
+                </p>
+
+                @if (getStartingPrice(service); as price) {
+                  <p class="mt-1 text-xl font-bold">
+                    KES {{ price | number }}
+                  </p>
+                } @else {
+                  <p class="mt-1 text-sm text-mist">
+                    Contact photographer for pricing
+                  </p>
+                }
+              </div>
+
+              <button
+                type="button"
+                (click)="viewPhotographyService(service)"
+                class="btn-gold mt-5 w-full text-xs"
+              >
+                View service and packages
+              </button>
+            </article>
+          } @empty {
+            <div class="card sm:col-span-2">
+              <ft-empty
+                title="No photography services yet"
+                hint="This photographer has not published any services."
+              />
+            </div>
+          }
+        </div>
+      }
     }
   } @else if (notFound()) {
     <div class="card">
