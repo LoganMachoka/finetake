@@ -1,5 +1,7 @@
 <!-- src/app/components/dm-sidebar/dm-sidebar.component.html -->
-<div class="flex h-full w-full flex-col border-r bg-white lg:w-auto">
+<div
+  class="flex w-full flex-col border-b bg-white lg:h-full lg:border-b-0 lg:border-r"
+>
   <!-- Header -->
   <div class="border-b px-4 py-3 font-semibold text-gray-700">Messages</div>
 
@@ -7,22 +9,27 @@
   <div *ngIf="loading" class="p-4 text-gray-500">Loading...</div>
 
   <!-- Empty -->
-  <div *ngIf="!loading && conversations.length === 0" class="p-4 text-sm text-gray-500">
+  <div
+    *ngIf="!loading && conversations.length === 0"
+    class="p-4 text-sm text-gray-500"
+  >
     No conversations yet.
   </div>
 
-  <!-- Conversation list -->
-  <ul class="flex-1 overflow-y-auto">
+  <!-- Conversation list: horizontal scroll on mobile, vertical on desktop -->
+  <ul
+    class="flex flex-1 gap-2 overflow-x-auto p-2 [scrollbar-width:thin] lg:flex-col lg:gap-0 lg:overflow-y-auto lg:overflow-x-hidden lg:p-0"
+  >
     <li
       *ngFor="let convo of conversations; trackBy: trackById"
       (click)="open(convo)"
-      class="flex cursor-pointer items-center gap-3 p-3 hover:bg-gray-50"
+      class="flex shrink-0 cursor-pointer items-center gap-3 rounded-xl border border-ink/10 p-3 hover:bg-gray-50 lg:shrink lg:rounded-none lg:border-0 lg:border-b lg:border-gray-100 lg:p-3 lg:hover:bg-gray-50"
     >
       <ng-container *ngIf="getOtherParticipant(convo) as other">
         <img
           *ngIf="other.profileImage; else initialsAvatar"
           [src]="other.profileImage"
-          class="h-10 w-10 rounded-full object-cover"
+          class="h-10 w-10 flex-shrink-0 rounded-full object-cover"
           alt=""
         />
         <ng-template #initialsAvatar>
