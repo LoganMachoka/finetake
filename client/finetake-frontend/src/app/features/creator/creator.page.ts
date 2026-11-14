@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import {
@@ -26,7 +26,8 @@ import { PostCardComponent } from '../feed/post-card.component';
 import { Api } from '../../core/services/post.service';
 import { AuthService } from '../../core/services/auth.service';
 import { BookingService } from '../../core/services/booking.service';
-
+import { NotificationStore } from '../../core/services/notification.store';
+import { MOBILE_NAV, buildNav } from '../shell/shell.component';
 
 @Component({
   selector: 'ft-creator',
@@ -52,6 +53,7 @@ export class CreatorPage {
   private readonly toast = inject(Toast);
   private readonly destroyRef = inject(DestroyRef);
   private readonly bookingService = inject(BookingService);
+  private readonly notifications = inject(NotificationStore);
 
   // State
   readonly c = signal<Creator | null>(null);
@@ -66,6 +68,12 @@ export class CreatorPage {
   readonly services = signal<PhotographyService[]>([]);
   readonly servicesLoading = signal(false);
   readonly servicesError = signal(false);
+
+  /** Nav links that don't fit in the mobile bottom bar. */
+  readonly moreLinks = computed(() => {
+    const pinned = new Set(MOBILE_NAV.map((i) => i.path));
+    return buildNav(this.auth.user()?.role).filter((i) => !pinned.has(i.path));
+  });
 
   /** Emits when the viewport sentinel asks for the next page. */
   private readonly nextPage$ = new Subject<void>();
@@ -224,6 +232,12 @@ export class CreatorPage {
           this.toast.error(e);
         },
       });
+  }
+
+  async logout(): Promise<void> {
+    await this.auth.logout();
+    this.notifications.reset();
+    this.router.navigate(['/']);
   }
 
   getStartingPrice(service: PhotographyService): number | null {
