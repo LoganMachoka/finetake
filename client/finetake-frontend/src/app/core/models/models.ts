@@ -16,7 +16,23 @@ export interface Creator {
   id: string; handle: string; displayName: string; role: Role; verified: boolean; bio: string | null; location: string | null;
   avatarUrl: string | null; followerCount: number; postCount: number; isFollowing?: boolean; followingCount?: number;
 }
-export interface GalleryRow { id: string; title: string; description: string | null; location: string | null; priceKes: number; isPublished: boolean; _count: { photos: number } }
+
+export interface GalleryRow {
+  id: string;
+  title: string;
+  description: string | null;
+  location: string | null;
+  priceKes: number;
+  isPublished: boolean;
+  visibility: GalleryVisibility;
+  accessUsers?: {
+    user: GalleryCustomer;
+  }[];
+  _count: {
+    photos: number;
+  };
+}
+
 export interface GalleryPhoto { id: string; thumbnailUrl: string; priceKes: number; unlocked: boolean }
 export interface GalleryDetail {
   id: string; title: string; description: string | null; location: string | null; eventDate: string | null; priceKes: number; isPublished: boolean;
@@ -261,4 +277,15 @@ export interface CreateBookingRequest {
 export interface BookingPage {
   items: Booking[];
   nextCursor: string | null;
+}
+
+
+export type GalleryVisibility = 'PUBLIC' | 'PRIVATE';
+
+export interface GalleryCustomer {
+  id: string;
+  displayName: string;
+  handle: string;
+  email: string;
+  avatarAssetId?: string | null;
 }

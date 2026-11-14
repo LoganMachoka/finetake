@@ -55,6 +55,15 @@ export const routes: Routes = [
             (m) => m.MyPhotosPage
           ),
       },
+
+      {
+        path: 'shared-galleries',
+        canActivate: [authGuard],
+        loadComponent: () =>
+          import('./features/photos/shared-galleries/shared-galleries.page').then(
+            (m) => m.SharedGalleriesPage
+          ),
+      },
       {
         path: 'saved',
         canActivate: [authGuard],

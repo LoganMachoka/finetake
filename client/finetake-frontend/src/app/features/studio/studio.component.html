@@ -1,17 +1,28 @@
-<div class="mx-auto grid max-w-5xl gap-5 text-xs lg:grid-cols-[320px_1fr] lg:items-start">
+
+<div class="mx-auto grid max-w-5xl gap-5 text-xs lg:grid-cols-[340px_1fr] lg:items-start">
+
   <!-- Create gallery -->
   <form
-    class="card animate-rise motion-reduce:animate-none space-y-3 p-4 lg:sticky lg:top-6"
+    class="card animate-rise motion-reduce:animate-none space-y-4 p-4 lg:sticky lg:top-6"
     (ngSubmit)="create()"
     autocomplete="off"
     [attr.aria-busy]="busy()"
   >
-    <h1 class="text-sm font-semibold tracking-tight">New gallery</h1>
+    <div>
+      <h1 class="text-sm font-semibold tracking-tight">
+        New gallery
+      </h1>
+      <p class="mt-1 text-[11px] text-mist">
+        Create a gallery and control who can access its photos.
+      </p>
+    </div>
 
+    <!-- Title -->
     <label class="block text-[11px] font-medium">
-      Title
+      Gallery title
+
       <input
-        class="field mt-1 text-xs transition-[border-color,box-shadow] duration-150"
+        class="field mt-1 text-xs"
         name="title"
         [ngModel]="title()"
         (ngModelChange)="title.set($event)"
@@ -22,21 +33,26 @@
       />
     </label>
 
+    <!-- Location -->
     <label class="block text-[11px] font-medium">
       Location
+
       <input
-        class="field mt-1 text-xs transition-[border-color,box-shadow] duration-150"
+        class="field mt-1 text-xs"
         name="location"
         [ngModel]="location()"
         (ngModelChange)="location.set($event)"
         maxlength="120"
+        placeholder="Chuka University"
       />
     </label>
 
+    <!-- Price -->
     <label class="block text-[11px] font-medium">
       Price per photo (KES)
+
       <input
-        class="field mt-1 text-xs transition-[border-color,box-shadow] duration-150"
+        class="field mt-1 text-xs"
         type="number"
         inputmode="numeric"
         name="price"
@@ -48,9 +64,183 @@
       />
     </label>
 
+    <!-- Visibility -->
+    <div class="space-y-2">
+      <label class="block text-[11px] font-semibold">
+        Gallery visibility
+      </label>
+
+      <div class="grid grid-cols-2 gap-2">
+
+        <button
+          type="button"
+          (click)="changeVisibility('PUBLIC')"
+          class="rounded-lg border p-3 text-left transition"
+          [class]="visibility() === 'PUBLIC'
+            ? 'border-gold bg-gold/10'
+            : 'border-black/10 hover:border-gold/50'"
+        >
+          <span class="flex items-center gap-2 font-semibold">
+            <span>🌍</span>
+            Public
+          </span>
+
+          <span class="mt-1 block text-[10px] text-mist">
+            Anyone can view the published gallery.
+          </span>
+        </button>
+
+        <button
+          type="button"
+          (click)="changeVisibility('PRIVATE')"
+          class="rounded-lg border p-3 text-left transition"
+          [class]="visibility() === 'PRIVATE'
+            ? 'border-gold bg-gold/10'
+            : 'border-black/10 hover:border-gold/50'"
+        >
+          <span class="flex items-center gap-2 font-semibold">
+            <span>🔒</span>
+            Private
+          </span>
+
+          <span class="mt-1 block text-[10px] text-mist">
+            Only selected customers can access it.
+          </span>
+        </button>
+
+      </div>
+    </div>
+
+    <!-- Customer access -->
+    @if (isPrivate()) {
+      <div class="space-y-3 rounded-xl border border-gold/30 bg-gold/5 p-3">
+
+        <div>
+          <h3 class="font-semibold">
+            Select gallery customers
+          </h3>
+
+          <p class="mt-1 text-[10px] leading-relaxed text-mist">
+            Search existing customer accounts and select who
+            should access this gallery.
+          </p>
+        </div>
+
+        <!-- Search -->
+        <div class="flex gap-2">
+          <input
+            class="field min-w-0 flex-1 text-xs"
+            name="customerSearch"
+            [ngModel]="customerQuery()"
+            (ngModelChange)="customerQuery.set($event)"
+            placeholder="Search name, username or email"
+            (keydown.enter)="$event.preventDefault(); searchCustomers()"
+          />
+
+          <button
+            type="button"
+            class="btn-dark shrink-0 px-3 py-2 text-[11px]"
+            [disabled]="searchingCustomers() || customerQuery().trim().length < 2"
+            (click)="searchCustomers()"
+          >
+            @if (searchingCustomers()) {
+              Searching…
+            } @else {
+              Search
+            }
+          </button>
+        </div>
+
+        <!-- Search results -->
+        @if (customerResults().length) {
+          <div class="max-h-48 space-y-1 overflow-y-auto">
+
+            @for (customer of customerResults(); track customer.id) {
+              <button
+                type="button"
+                class="flex w-full items-center justify-between gap-2 rounded-lg p-2 text-left transition hover:bg-black/5"
+                (click)="selectCustomer(customer)"
+              >
+                <span class="min-w-0">
+                  <span class="block truncate font-semibold">
+                    {{ customer.displayName }}
+                  </span>
+
+                  <span class="block truncate text-[10px] text-mist">
+                    &#64;{{ customer.handle }} · {{ customer.email }}
+                  </span>
+                </span>
+
+                <span class="shrink-0 text-gold-dark">
+                  + Add
+                </span>
+              </button>
+            }
+
+          </div>
+        } @else if (customerQuery().trim().length >= 2 && !searchingCustomers()) {
+          <p class="py-2 text-center text-[10px] text-mist">
+            No matching customers found. Click Search to look up accounts.
+          </p>
+        }
+
+        <!-- Selected customers -->
+        <div class="space-y-2 border-t border-black/10 pt-3">
+
+          <div class="flex items-center justify-between">
+            <span class="font-semibold">
+              Selected customers
+            </span>
+
+            <span class="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-semibold">
+              {{ selectedCustomers().length }}
+            </span>
+          </div>
+
+          @for (customer of selectedCustomers(); track customer.id) {
+            <div class="flex items-center justify-between gap-2 rounded-lg bg-white p-2">
+
+              <div class="min-w-0">
+                <p class="truncate font-semibold">
+                  {{ customer.displayName }}
+                </p>
+
+                <p class="truncate text-[10px] text-mist">
+                  &#64;{{ customer.handle }}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                class="shrink-0 rounded-md px-2 py-1 text-[10px] font-semibold text-red-600 hover:bg-red-50"
+                (click)="removeCustomer(customer.id)"
+                [attr.aria-label]="'Remove ' + customer.displayName"
+              >
+                Remove
+              </button>
+
+            </div>
+          } @empty {
+            <p class="text-[10px] text-mist">
+              No customers selected yet.
+            </p>
+          }
+
+        </div>
+
+        @if (!selectedCustomers().length) {
+          <p class="text-[10px] font-medium text-red-600">
+            Select at least one customer to create a private gallery.
+          </p>
+        }
+
+      </div>
+    }
+
+    <!-- Create -->
     <button
       type="submit"
-      class="btn-gold inline-flex w-full items-center justify-center gap-2 px-3 py-2 text-[11px] leading-4 transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+      class="btn-gold inline-flex w-full items-center justify-center gap-2 px-3 py-2 text-[11px] leading-4 transition duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
       [disabled]="!canCreate()"
     >
       @if (busy()) {
@@ -60,45 +250,80 @@
         ></span>
         Creating…
       } @else {
-        Create gallery
+        Create {{ isPrivate() ? 'private' : 'public' }} gallery
       }
     </button>
+
   </form>
 
   <!-- Gallery list -->
   <section class="space-y-2.5">
-    <h2
-      class="animate-rise text-sm font-semibold tracking-tight [animation-delay:70ms] motion-reduce:animate-none"
-    >
-      Your galleries
-    </h2>
+
+    <div class="flex items-center justify-between">
+      <h2 class="text-sm font-semibold tracking-tight">
+        Your galleries
+      </h2>
+
+      <span class="text-[10px] text-mist">
+        {{ galleries().length }} galleries
+      </span>
+    </div>
 
     @for (g of galleries(); track g.id; let i = $index) {
       <article
         animate.enter="animate-rise motion-reduce:animate-none"
         animate.leave="animate-leave motion-reduce:animate-none"
         [style.animation-delay.ms]="120 + (i < 6 ? i : 6) * 45"
-        class="card flex flex-wrap items-center gap-x-3 gap-y-2 p-3 transition-[box-shadow,transform] duration-200 hover:-translate-y-px hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        class="card flex flex-wrap items-center gap-x-3 gap-y-2 p-3 transition-[box-shadow,transform] duration-200 hover:-translate-y-px hover:shadow-md"
       >
+
         <div class="min-w-0 flex-1 space-y-1">
+
           <a
             [routerLink]="['/gallery', g.id]"
-            class="font-display block truncate text-sm font-semibold underline-offset-2 transition-colors duration-150 hover:underline"
+            class="font-display block truncate text-sm font-semibold underline-offset-2 hover:underline"
           >
             {{ g.title }}
           </a>
 
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mist">
-            <span>{{ g._count.photos }} {{ g._count.photos === 1 ? 'photo' : 'photos' }}</span>
-            <span>KES {{ g.priceKes }} each</span>
+
+            <span>
+              {{ g._count.photos }}
+              {{ g._count.photos === 1 ? 'photo' : 'photos' }}
+            </span>
+
+            <span>
+              KES {{ g.priceKes }} each
+            </span>
+
             <span
-              class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-4 transition-colors duration-300"
-              [class]="g.isPublished ? 'bg-emerald-500/10 text-emerald-700' : 'bg-black/5 text-neutral-500'"
+              class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              [class]="g.isPublished
+                ? 'bg-emerald-500/10 text-emerald-700'
+                : 'bg-black/5 text-neutral-500'"
             >
-              <span class="size-1.5 rounded-full bg-current opacity-70" aria-hidden="true"></span>
+              <span class="size-1.5 rounded-full bg-current"></span>
               {{ g.isPublished ? 'Published' : 'Draft' }}
             </span>
+
+            <span
+              class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              [class]="g.visibility === 'PRIVATE'
+                ? 'bg-amber-500/10 text-amber-700'
+                : 'bg-blue-500/10 text-blue-700'"
+            >
+              {{ g.visibility === 'PRIVATE' ? '🔒 Private' : '🌍 Public' }}
+            </span>
+
           </div>
+
+          @if (g.visibility === 'PRIVATE') {
+            <p class="text-[10px] text-mist">
+              Shared with {{ g.accessUsers?.length ?? 0 }}
+              {{ (g.accessUsers?.length ?? 0) === 1 ? 'customer' : 'customers' }}
+            </p>
+          }
 
           @if (progress()[g.id]; as p) {
             <p
@@ -108,17 +333,20 @@
               role="status"
               aria-live="polite"
             >
-              <span class="size-1.5 animate-pulse rounded-full bg-current" aria-hidden="true"></span>
+              <span class="size-1.5 animate-pulse rounded-full bg-current"></span>
               {{ p }}
             </p>
           }
+
         </div>
 
         <div class="flex items-center gap-2">
+
           <label
-            class="btn-ghost cursor-pointer px-3 py-1.5 text-[11px] leading-4 whitespace-nowrap transition duration-150 active:scale-[0.97] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2"
+            class="btn-ghost cursor-pointer px-3 py-1.5 text-[11px] whitespace-nowrap"
           >
             Upload photos
+
             <input
               type="file"
               class="sr-only"
@@ -130,22 +358,28 @@
 
           <button
             type="button"
-            class="px-3 py-1.5 text-[11px] leading-4 whitespace-nowrap transition duration-150 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none"
+            class="px-3 py-1.5 text-[11px] whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50"
             [class]="g.isPublished ? 'btn-ghost' : 'btn-dark'"
             (click)="toggle(g)"
             [disabled]="!g.isPublished && !g._count.photos"
           >
             {{ g.isPublished ? 'Unpublish' : 'Publish' }}
           </button>
+
         </div>
+
       </article>
     } @empty {
-      <div class="card animate-rise [animation-delay:70ms] motion-reduce:animate-none">
+
+      <div class="card animate-rise">
         <ft-empty
           title="No galleries yet"
-          hint="Create a gallery, upload event photos, then publish it so clients can unlock them."
+          hint="Create a gallery, upload event photos, then publish it so clients can access their photos."
         />
       </div>
+
     }
+
   </section>
+
 </div>

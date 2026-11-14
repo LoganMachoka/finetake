@@ -37,6 +37,7 @@ export class ShellComponent {
       { path: '/discover', label: 'Discover', icon: 'explore' },
       { path: '/notifications', label: 'Notifications', icon: 'notifications' },
       { path: '/my-photos', label: 'My photos', icon: 'image' },
+      { path: '/shared-galleries', label: 'Shared with me', icon: 'lock' },
       { path: '/messages', label: 'Messages', icon: 'chat' },
       { path: '/services', label: 'Book a photographer', icon: 'event' },
       { path: '/bookings', label: 'My bookings', icon: 'book_online' },
@@ -132,7 +133,7 @@ export class ShellComponent {
     return [
       { path: '/', label: 'Home', icon: 'home' },
       { path: '/discover', label: 'Discover', icon: 'explore' },
-      { path: '/create', label: 'Create', icon: 'add' },
+      { path: '/shared-galleries', label: 'Shared', icon: 'lock' },
       { path: '/my-photos', label: 'Photos', icon: 'image' },
       { path: '/messages', label: 'Messages', icon: 'chat' },
     ];

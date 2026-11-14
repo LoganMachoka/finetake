@@ -161,6 +161,11 @@ enum BookingPaymentType {
   FULL_PAYMENT
 }
 
+enum GalleryVisibility {
+  PUBLIC
+  PRIVATE
+}
+
 // ---------------------------------------------------------------------------
 // User
 // ---------------------------------------------------------------------------
@@ -207,6 +212,7 @@ model User {
   availabilityRules        PhotographerAvailabilityRule[]
   availabilityExceptions   PhotographerAvailabilityException[]
   bookingStatusChanges     BookingStatusHistory[]
+  galleryAccesses          GalleryAccess[]
 
   @@index([status, createdAt(sort: Desc)])
   @@index([deletedAt])
@@ -395,15 +401,33 @@ model Gallery {
   location    String?   @db.VarChar(120)
   eventDate   DateTime?
   priceKes    Int
-  isPublished Boolean   @default(false)
-  createdAt   DateTime  @default(now())
 
-  owner  User    @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  photos Photo[]
-  posts  Post[]
+  visibility  GalleryVisibility @default(PUBLIC)
+  isPublished Boolean           @default(false)
+
+  createdAt DateTime @default(now())
+
+  owner       User            @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  photos      Photo[]
+  posts       Post[]
+  accessUsers GalleryAccess[]
 
   @@index([ownerId, createdAt(sort: Desc)])
-  @@index([isPublished, createdAt(sort: Desc)])
+  @@index([isPublished, visibility, createdAt(sort: Desc)])
+}
+
+model GalleryAccess {
+  id        String   @id @default(uuid()) @db.Uuid
+  galleryId String   @db.Uuid
+  userId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  gallery Gallery @relation(fields: [galleryId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([galleryId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([galleryId])
 }
 
 model Photo {

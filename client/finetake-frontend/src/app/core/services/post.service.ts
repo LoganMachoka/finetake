@@ -8,6 +8,8 @@ import {
   Creator,
   GalleryRow,
   GalleryDetail,
+  GalleryCustomer,
+  GalleryVisibility,
   MyPhoto,
   PaymentView,
 } from '../models/models';
@@ -132,17 +134,60 @@ export class Api {
     return this.http.get<Page<GalleryRow>>(`${B}/me/galleries`);
   }
 
+  /**
+   * Search active customer accounts.
+   * Backend: GET /galleries/customers?q=...
+   */
+  searchGalleryCustomers(q: string, cursor?: string | null) {
+    return this.http.get<Page<GalleryCustomer>>(
+      `${B}/galleries/customers`,
+      {
+        params: qs({ q, cursor, limit: 15 }),
+      },
+    );
+  }
+
+  /**
+   * Galleries privately shared with the authenticated customer.
+   * Backend: GET /me/shared-galleries
+   */
+  sharedGalleries(cursor?: string | null) {
+    return this.http.get<Page<GalleryRow>>(
+      `${B}/me/shared-galleries`,
+      {
+        params: qs({ cursor, limit: 12 }),
+      },
+    );
+  }
+
   createGallery(b: {
     title: string;
     description?: string;
     location?: string;
     priceKes?: number;
+    visibility?: GalleryVisibility;
+    accessUserIds?: string[];
   }) {
     return this.http.post<GalleryRow>(`${B}/galleries`, b);
   }
 
+  updateGallery(
+    id: string,
+    b: {
+      title?: string;
+      description?: string;
+      location?: string;
+      priceKes?: number;
+      visibility?: GalleryVisibility;
+      accessUserIds?: string[];
+      isPublished?: boolean;
+    },
+  ) {
+    return this.http.patch<GalleryRow>(`${B}/galleries/${id}`, b);
+  }
+
   setPublished(id: string, isPublished: boolean) {
-    return this.http.patch(`${B}/galleries/${id}`, { isPublished });
+    return this.updateGallery(id, { isPublished });
   }
 
   uploadPhotos(id: string, fd: FormData) {
