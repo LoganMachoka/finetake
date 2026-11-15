@@ -19,6 +19,22 @@ export interface StkQueryResult {
   resultDesc: string;
 }
 
+export interface B2cPaymentResult {
+  conversationId: string;
+  originatorConversationId: string;
+  responseCode: string;
+  responseDescription: string;
+}
+
+interface DarajaB2cResponse {
+  ConversationID?: unknown;
+  OriginatorConversationID?: unknown;
+  ResponseCode?: unknown;
+  ResponseDescription?: unknown;
+  errorCode?: unknown;
+  errorMessage?: unknown;
+}
+
 interface DarajaTokenResponse {
   access_token?: unknown;
   expires_in?: unknown;
@@ -461,6 +477,176 @@ const requestBody = JSON.stringify({
         typeof payload.ResultDesc === 'string'
           ? payload.ResultDesc
           : 'M-Pesa query completed',
+    };
+  }
+
+  async b2cPayment(
+    phone: string,
+    amountKes: number,
+    remarks: string,
+    occasion: string,
+    resultUrl: string,
+    timeoutUrl: string,
+  ): Promise<B2cPaymentResult> {
+    // Never allow B2C transfers unless explicitly enabled.
+    if (!this.config.get('MPESA_B2C_ENABLED', { infer: true })) {
+      throw new ServiceUnavailableException(
+        'M-Pesa B2C payouts are currently disabled',
+      );
+    }
+
+    const initiatorName = this.get('MPESA_B2C_INITIATOR_NAME');
+    const securityCredential = this.get('MPESA_B2C_SECURITY_CREDENTIAL');
+    const shortcode = this.get('MPESA_B2C_SHORTCODE');
+    const commandId = this.get('MPESA_B2C_COMMAND_ID');
+
+    if (
+      !initiatorName ||
+      !securityCredential ||
+      !shortcode ||
+      !commandId
+    ) {
+      throw new ServiceUnavailableException(
+        'M-Pesa B2C configuration is incomplete',
+      );
+    }
+
+    const normalizedPhone = MpesaService.normalisePhone(phone);
+
+    if (!Number.isSafeInteger(amountKes) || amountKes < 1) {
+      throw new BadRequestException(
+        'Payout amount must be a positive whole number of Kenyan shillings',
+      );
+    }
+
+    const cleanRemarks = remarks.trim();
+    const cleanOccasion = occasion.trim();
+
+    if (
+      !cleanRemarks ||
+      cleanRemarks.length > 100 ||
+      !cleanOccasion ||
+      cleanOccasion.length > 100
+    ) {
+      throw new BadRequestException(
+        'B2C remarks and occasion must contain 1–100 characters',
+      );
+    }
+
+    // Require absolute HTTPS callback URLs.
+    for (const callback of [resultUrl, timeoutUrl]) {
+      let parsed: URL;
+
+      try {
+        parsed = new URL(callback);
+      } catch {
+        throw new BadRequestException(
+          'Invalid B2C callback URL configuration',
+        );
+      }
+
+      if (parsed.protocol !== 'https:') {
+        throw new BadRequestException(
+          'B2C callback URLs must use HTTPS',
+        );
+      }
+    }
+
+    const token = await this.accessToken();
+
+    const requestBody = {
+      InitiatorName: initiatorName,
+      SecurityCredential: securityCredential,
+      CommandID: commandId,
+      Amount: amountKes,
+      PartyA: shortcode,
+      PartyB: normalizedPhone,
+      Remarks: cleanRemarks,
+      QueueTimeOutURL: timeoutUrl,
+      ResultURL: resultUrl,
+      Occasion: cleanOccasion,
+    };
+
+    let response: Response;
+
+    try {
+      response = await fetch(
+        `${this.baseUrl}/mpesa/b2c/v1/paymentrequest`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(requestBody),
+          signal: AbortSignal.timeout(this.requestTimeoutMs),
+        },
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        `M-Pesa B2C request failed: ${this.errorMessage(error)}`,
+      );
+
+      // Safaricom may have received the request.
+      // Never automatically submit another transfer after an ambiguous timeout.
+      throw new BadGatewayException({
+        message: 'Unable to confirm the M-Pesa B2C request response',
+        code: 'MPESA_B2C_OUTCOME_UNKNOWN',
+      });
+    }
+
+    let payload: DarajaB2cResponse;
+
+    try {
+      payload = (await response.json()) as DarajaB2cResponse;
+    } catch {
+      this.logger.warn(
+        `M-Pesa B2C endpoint returned invalid JSON (HTTP ${response.status})`,
+      );
+
+      throw new BadGatewayException({
+        message: 'Invalid response from the M-Pesa B2C service',
+        code: 'MPESA_B2C_INVALID_RESPONSE',
+      });
+    }
+
+    if (
+      !response.ok ||
+      String(payload.ResponseCode ?? '') !== '0'
+    ) {
+      this.logger.error(
+        `M-Pesa B2C rejected: HTTP ${response.status}, ` +
+          `responseCode=${String(payload.ResponseCode ?? 'missing')}, ` +
+          `errorCode=${String(payload.errorCode ?? 'n/a')}`,
+      );
+
+      throw new BadGatewayException({
+        message: 'M-Pesa did not accept the B2C payout request',
+        code: 'MPESA_B2C_REJECTED',
+      });
+    }
+
+    if (
+      typeof payload.ConversationID !== 'string' ||
+      !payload.ConversationID ||
+      typeof payload.OriginatorConversationID !== 'string' ||
+      !payload.OriginatorConversationID
+    ) {
+      throw new BadGatewayException({
+        message: 'M-Pesa returned an incomplete B2C response',
+        code: 'MPESA_B2C_INCOMPLETE_RESPONSE',
+      });
+    }
+
+    return {
+      conversationId: payload.ConversationID,
+      originatorConversationId: payload.OriginatorConversationID,
+      responseCode: String(payload.ResponseCode),
+      responseDescription:
+        typeof payload.ResponseDescription === 'string'
+          ? payload.ResponseDescription
+          : 'B2C request accepted',
     };
   }
 

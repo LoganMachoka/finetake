@@ -1,4 +1,3 @@
-
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -9,6 +8,10 @@ import { randomUUID } from 'node:crypto';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { SuperAdminBootstrap } from '../src/bootstrap/super-admin.service';
+import { ThrottlerGuard } from '@nestjs/throttler';
+import { ConfigService } from '@nestjs/config';
+import { CreatorPayoutsService } from '../src/payments/creator-payouts.service';
+import { MpesaService } from '../src/payments/mpesa.service';
 
 describe('Finetake API - End-to-End', () => {
   let app: INestApplication;
@@ -53,10 +56,15 @@ describe('Finetake API - End-to-End', () => {
 
   let customerId = '';
   let photographerId = '';
+  let editorId = '';
   let studioId = '';
 
   let galleryId = '';
   let postId = '';
+
+  const payoutIds: string[] = [];
+  const payoutLedgerIds: string[] = [];
+  const payoutPaymentIds: string[] = [];
 
   const auth = (role: keyof typeof accounts) => ({
     Authorization: `Bearer ${tokens[role]}`,
@@ -84,11 +92,15 @@ describe('Finetake API - End-to-End', () => {
     }
 
     const moduleRef = await Test.createTestingModule({
-      imports: [AppModule],
-    })
-      .overrideProvider(SuperAdminBootstrap)
-      .useValue({})
-      .compile();
+        imports: [AppModule],
+      })
+        .overrideProvider(SuperAdminBootstrap)
+        .useValue({})
+        .overrideProvider(ThrottlerGuard)
+        .useValue({
+          canActivate: () => true,
+        })
+        .compile();
 
     app = moduleRef.createNestApplication();
 
@@ -113,7 +125,12 @@ describe('Finetake API - End-to-End', () => {
   afterAll(async () => {
     if (prisma) {
       // Delete only records created by this test run.
-      const userIds = [customerId, photographerId, studioId].filter(Boolean);
+      const userIds = [
+        customerId,
+        photographerId,
+        editorId,
+        studioId,
+      ].filter(Boolean);
 
       if (galleryId) {
         await prisma.galleryAccess.deleteMany({
@@ -139,6 +156,28 @@ describe('Finetake API - End-to-End', () => {
         await prisma.refreshToken.deleteMany({
           where: { userId: { in: userIds } },
         }).catch(() => undefined);
+
+        if (payoutIds.length) {
+          await prisma.creatorPayoutAllocation.deleteMany({
+            where: { payoutId: { in: payoutIds } },
+          }).catch(() => undefined);
+
+          await prisma.creatorPayout.deleteMany({
+            where: { id: { in: payoutIds } },
+          }).catch(() => undefined);
+        }
+
+        if (payoutLedgerIds.length) {
+          await prisma.ledgerEntry.deleteMany({
+            where: { id: { in: payoutLedgerIds } },
+          }).catch(() => undefined);
+        }
+
+        if (payoutPaymentIds.length) {
+          await prisma.payment.deleteMany({
+            where: { id: { in: payoutPaymentIds } },
+          }).catch(() => undefined);
+        }
 
         await prisma.user.deleteMany({
           where: { id: { in: userIds } },
@@ -189,6 +228,7 @@ describe('Finetake API - End-to-End', () => {
 
         if (role === 'customer') customerId = response.body.user.id;
         if (role === 'photographer') photographerId = response.body.user.id;
+        if (role === 'editor') editorId = response.body.user.id;
         if (role === 'studio') studioId = response.body.user.id;
       }
     });
@@ -427,10 +467,10 @@ describe('Finetake API - End-to-End', () => {
   });
 
   // -------------------------------------------------------
-  // PAYMENTS
+  // PAYMENTS AND CREATOR PAYOUTS
   // -------------------------------------------------------
 
-  describe('Payments', () => {
+  describe('Payments and creator payouts', () => {
     it('should reject photo payment without authentication', async () => {
       await request(app.getHttpServer())
         .post(`${api}/payments/photo`)
@@ -453,6 +493,363 @@ describe('Finetake API - End-to-End', () => {
         })
         .expect(400);
     });
+
+    it('should calculate the photographer balance from creator earnings ledger entries', async () => {
+      const payment = await prisma.payment.create({
+        data: {
+          userId: customerId,
+          purpose: 'PHOTO_PURCHASE',
+          amountKes: 2000,
+          platformFeeKes: 300,
+          creatorEarningKes: 1700,
+          phone: '254712345678',
+          status: 'SUCCESS',
+          idempotencyKey: `e2e_${suffix}_earning`,
+          expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+          completedAt: new Date(),
+        },
+      });
+
+      payoutPaymentIds.push(payment.id);
+
+      const ledger = await prisma.ledgerEntry.create({
+        data: {
+          paymentId: payment.id,
+          beneficiary: photographerId,
+          type: 'CREATOR_EARNING',
+          amountKes: 1700,
+        },
+      });
+
+      payoutLedgerIds.push(ledger.id);
+
+      const response = await request(app.getHttpServer())
+        .get(`${api}/payments/payouts/balance`)
+        .set(auth('photographer'))
+        .expect(200);
+
+      expect(response.body.totalEarnedKes).toBe(1700);
+      expect(response.body.reservedKes).toBe(0);
+      expect(response.body.availableKes).toBe(1700);
+    });
+
+    it('should reserve creator earnings when a payout is requested', async () => {
+      const response = await request(app.getHttpServer())
+        .post(`${api}/payments/payouts/request`)
+        .set(auth('photographer'))
+        .send({
+          phone: '0712345678',
+          idempotencyKey: `payout_${suffix}_one`,
+        })
+        .expect(200);
+
+      expect(response.body.amountKes).toBe(1700);
+      expect(response.body.status).toBe('PENDING');
+      expect(response.body.phone).toBe('254712345678');
+
+      payoutIds.push(response.body.id);
+
+      const balance = await request(app.getHttpServer())
+        .get(`${api}/payments/payouts/balance`)
+        .set(auth('photographer'))
+        .expect(200);
+
+      expect(balance.body.totalEarnedKes).toBe(1700);
+      expect(balance.body.reservedKes).toBe(1700);
+      expect(balance.body.availableKes).toBe(0);
+    });
+
+    it('should return the existing payout for a repeated idempotency key', async () => {
+      const response = await request(app.getHttpServer())
+        .post(`${api}/payments/payouts/request`)
+        .set(auth('photographer'))
+        .send({
+          phone: '0712345678',
+          idempotencyKey: `payout_${suffix}_one`,
+        })
+        .expect(200);
+
+      expect(response.body.id).toBe(payoutIds[0]);
+      expect(response.body.amountKes).toBe(1700);
+
+      const count = await prisma.creatorPayout.count({
+        where: {
+          creatorId: photographerId,
+          idempotencyKey: `payout_${suffix}_one`,
+        },
+      });
+
+      expect(count).toBe(1);
+    });
+
+    it('should reject reusing an idempotency key with another phone number', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/payouts/request`)
+        .set(auth('photographer'))
+        .send({
+          phone: '0722222222',
+          idempotencyKey: `payout_${suffix}_one`,
+        })
+        .expect(409);
+    });
+
+    it('should not allow another payout request when all earnings are reserved', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/payouts/request`)
+        .set(auth('photographer'))
+        .send({
+          phone: '0712345678',
+          idempotencyKey: `payout_${suffix}_two`,
+        })
+        .expect(400);
+    });
+
+    it('should process a payout using a mocked Daraja response', async () => {
+      const payoutId = payoutIds[0];
+
+      const payouts = app.get(CreatorPayoutsService);
+      const mpesa = app.get(MpesaService);
+      const config = app.get(ConfigService);
+
+      const originalGet = config.get.bind(config);
+
+      const configSpy = jest
+        .spyOn(config, 'get')
+        .mockImplementation((key: any, options?: any) => {
+          if (key === 'MPESA_B2C_ENABLED') return true;
+          return originalGet(key, options);
+        });
+
+      const darajaSpy = jest
+        .spyOn(mpesa, 'b2cPayment')
+        .mockResolvedValue({
+          conversationId: `E2E_CONV_${suffix}`,
+          originatorConversationId: `E2E_ORIG_${suffix}`,
+          responseCode: '0',
+          responseDescription: 'Accepted for processing',
+        });
+
+      try {
+        const result = await payouts.processPayout(payoutId, {
+          id: photographerId,
+          role: 'SUPER_ADMIN',
+        } as any);
+
+        expect(darajaSpy).toHaveBeenCalledTimes(1);
+        expect(result.status).toBe('PROCESSING');
+
+        const saved = await prisma.creatorPayout.findUniqueOrThrow({
+          where: { id: payoutId },
+        });
+
+        expect(saved.status).toBe('PROCESSING');
+        expect(saved.conversationId).toBe(`E2E_CONV_${suffix}`);
+        expect(saved.originatorConversationId).toBe(`E2E_ORIG_${suffix}`);
+        expect(saved.requestAttempts).toBe(1);
+      } finally {
+        darajaSpy.mockRestore();
+        configSpy.mockRestore();
+      }
+    });
+
+    it('should keep payout funds reserved after a B2C timeout', async () => {
+      const payouts = app.get(CreatorPayoutsService);
+
+      await payouts.handleB2cTimeout({
+        Result: {
+          ConversationID: `E2E_CONV_${suffix}`,
+          OriginatorConversationID: `E2E_ORIG_${suffix}`,
+          ResultCode: 0,
+          ResultDesc: 'Request timed out',
+        },
+      });
+
+      const payout = await prisma.creatorPayout.findUniqueOrThrow({
+        where: { id: payoutIds[0] },
+      });
+
+      expect(payout.status).toBe('PROCESSING');
+      expect(payout.rawTimeout).toBeTruthy();
+
+      const balance = await request(app.getHttpServer())
+        .get(`${api}/payments/payouts/balance`)
+        .set(auth('photographer'))
+        .expect(200);
+
+      expect(balance.body.reservedKes).toBe(1700);
+      expect(balance.body.availableKes).toBe(0);
+    });
+
+    it('should finalize a successful B2C callback and ignore duplicate callbacks', async () => {
+      const payouts = app.get(CreatorPayoutsService);
+
+      const callback = {
+        Result: {
+          ConversationID: `E2E_CONV_${suffix}`,
+          OriginatorConversationID: `E2E_ORIG_${suffix}`,
+          ResultCode: 0,
+          ResultDesc: 'The service request is processed successfully.',
+          ResultParameters: {
+            ResultParameter: [
+              {
+                Key: 'TransactionReceipt',
+                Value: `E2ERECEIPT${suffix}`,
+              },
+            ],
+          },
+        },
+      };
+
+      await payouts.handleB2cResult(callback);
+      await payouts.handleB2cResult(callback);
+
+      const payout = await prisma.creatorPayout.findUniqueOrThrow({
+        where: { id: payoutIds[0] },
+      });
+
+      expect(payout.status).toBe('SUCCESS');
+      expect(payout.mpesaReceipt).toBe(`E2ERECEIPT${suffix}`);
+      expect(payout.resultCode).toBe(0);
+      expect(payout.completedAt).toBeTruthy();
+
+      const balance = await request(app.getHttpServer())
+        .get(`${api}/payments/payouts/balance`)
+        .set(auth('photographer'))
+        .expect(200);
+
+      expect(balance.body.totalEarnedKes).toBe(1700);
+      expect(balance.body.reservedKes).toBe(1700);
+      expect(balance.body.availableKes).toBe(0);
+      expect(balance.body.totalPaidOutKes).toBe(1700);
+    });
+
+    it('should allow a photographer to retrieve their payout balance', async () => {
+      await request(app.getHttpServer())
+        .get(`${api}/payments/payouts/balance`)
+        .set(auth('photographer'))
+        .expect(200);
+    });
+
+    it('should reject payout balance access by a customer', async () => {
+      await request(app.getHttpServer())
+        .get(`${api}/payments/payouts/balance`)
+        .set(auth('customer'))
+        .expect(403);
+    });
+
+    it('should reject payout balance access without authentication', async () => {
+      await request(app.getHttpServer())
+        .get(`${api}/payments/payouts/balance`)
+        .expect(401);
+    });
+
+    it('should allow a photographer to retrieve payout history', async () => {
+      const response = await request(app.getHttpServer())
+        .get(`${api}/payments/payouts`)
+        .set(auth('photographer'))
+        .expect(200);
+
+      expect(response.body).toBeDefined();
+    });
+
+    it('should reject payout history access by a customer', async () => {
+      await request(app.getHttpServer())
+        .get(`${api}/payments/payouts`)
+        .set(auth('customer'))
+        .expect(403);
+    });
+
+    it('should reject payout history access without authentication', async () => {
+      await request(app.getHttpServer())
+        .get(`${api}/payments/payouts`)
+        .expect(401);
+    });
+
+    it('should reject payout requests without authentication', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/payouts/request`)
+        .send({
+          phone: '0712345678',
+          idempotencyKey: randomUUID(),
+        })
+        .expect(401);
+    });
+
+    it('should reject payout requests from customers', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/payouts/request`)
+        .set(auth('customer'))
+        .send({
+          phone: '0712345678',
+          idempotencyKey: randomUUID(),
+        })
+        .expect(403);
+    });
+
+    it('should reject invalid payout request payloads', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/payouts/request`)
+        .set(auth('photographer'))
+        .send({
+          phone: 'invalid',
+          idempotencyKey: 'short',
+        })
+        .expect(400);
+    });
+
+    it('should reject pending payout listing by a photographer', async () => {
+      await request(app.getHttpServer())
+        .get(`${api}/payments/admin/payouts/pending`)
+        .set(auth('photographer'))
+        .expect(403);
+    });
+
+    it('should reject processing payout listing by a photographer', async () => {
+      await request(app.getHttpServer())
+        .get(`${api}/payments/admin/payouts/processing`)
+        .set(auth('photographer'))
+        .expect(403);
+    });
+
+    it('should reject pending payout listing by a customer', async () => {
+      await request(app.getHttpServer())
+        .get(`${api}/payments/admin/payouts/pending`)
+        .set(auth('customer'))
+        .expect(403);
+    });
+
+    it('should reject payout processing by a photographer', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/admin/payouts/${randomUUID()}/process`)
+        .set(auth('photographer'))
+        .expect(403);
+    });
+
+    it('should reject payout reconciliation by a photographer', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/admin/payouts/${randomUUID()}/reconcile`)
+        .set(auth('photographer'))
+        .send({
+          outcome: 'SUCCESS',
+          mpesaReceipt: 'TESTRECEIPT123',
+          confirmationReference: 'Safaricom test verification',
+        })
+        .expect(403);
+    });
+
+    it('should reject B2C result callbacks with an invalid secret', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/mpesa/b2c/result/invalid_${suffix}`)
+        .send({})
+        .expect(401);
+    });
+
+    it('should reject B2C timeout callbacks with an invalid secret', async () => {
+      await request(app.getHttpServer())
+        .post(`${api}/payments/mpesa/b2c/timeout/invalid_${suffix}`)
+        .send({})
+        .expect(401);
+    });
   });
 
   // -------------------------------------------------------
@@ -466,10 +863,10 @@ describe('Finetake API - End-to-End', () => {
         .set(auth('customer'))
         .expect(200);
 
-        expect(response.body).toHaveProperty('notifications');
-        expect(response.body).toHaveProperty('unreadCount');
-        expect(Array.isArray(response.body.notifications)).toBe(true);
-        expect(typeof response.body.unreadCount).toBe('number');
+      expect(response.body).toHaveProperty('notifications');
+      expect(response.body).toHaveProperty('unreadCount');
+      expect(Array.isArray(response.body.notifications)).toBe(true);
+      expect(typeof response.body.unreadCount).toBe('number');
     });
 
     it('should return unread notification count', async () => {

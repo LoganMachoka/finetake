@@ -84,6 +84,15 @@ enum LedgerType {
   CREATOR_EARNING
 }
 
+enum CreatorPayoutStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+  REVERSED
+  CANCELLED
+}
+
 enum OutboxStatus {
   PENDING
   QUEUED
@@ -213,6 +222,7 @@ model User {
   availabilityExceptions   PhotographerAvailabilityException[]
   bookingStatusChanges     BookingStatusHistory[]
   galleryAccesses          GalleryAccess[]
+  creatorPayouts           CreatorPayout[]
 
   @@index([status, createdAt(sort: Desc)])
   @@index([deletedAt])
@@ -516,11 +526,74 @@ model LedgerEntry {
   amountKes   Int
   createdAt   DateTime   @default(now())
 
-  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  payment           Payment                   @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  payoutAllocations CreatorPayoutAllocation[]
 
   @@unique([paymentId, type, beneficiary])
   @@index([paymentId])
   @@index([beneficiary, createdAt(sort: Desc)])
+}
+
+// ---------------------------------------------------------------------------
+// Creator payouts — M-Pesa B2C
+// ---------------------------------------------------------------------------
+
+model CreatorPayout {
+  id        String              @id @default(uuid()) @db.Uuid
+  creatorId String              @db.Uuid
+  phone     String              @db.VarChar(20)
+  amountKes Int
+  status    CreatorPayoutStatus @default(PENDING)
+
+  // Client/server idempotency protection
+  idempotencyKey String @db.VarChar(128)
+
+  // Safaricom B2C identifiers
+  conversationId           String? @unique @db.VarChar(128)
+  originatorConversationId String? @unique @db.VarChar(128)
+  mpesaReceipt             String? @unique @db.VarChar(64)
+
+  resultCode Int?
+  resultDesc String? @db.VarChar(500)
+
+  // Store provider responses for reconciliation and audit.
+  rawResponse Json?
+  rawResult   Json?
+  rawTimeout  Json?
+
+  requestAttempts Int       @default(0)
+  lastAttemptAt   DateTime?
+  submittedAt     DateTime?
+  completedAt     DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  creator     User                      @relation(fields: [creatorId], references: [id], onDelete: Restrict)
+  allocations CreatorPayoutAllocation[]
+
+  @@unique([creatorId, idempotencyKey])
+  @@index([creatorId, status, createdAt(sort: Desc)])
+  @@index([status, createdAt])
+  @@index([status, lastAttemptAt])
+}
+
+// Connects a payout to the creator earnings it settles.
+// A ledger entry can be paid in multiple partial payouts, but its total
+// allocated amount must never exceed its original earning.
+model CreatorPayoutAllocation {
+  id            String   @id @default(uuid()) @db.Uuid
+  payoutId      String   @db.Uuid
+  ledgerEntryId String   @db.Uuid
+  amountKes     Int
+  createdAt     DateTime @default(now())
+
+  payout      CreatorPayout @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  ledgerEntry LedgerEntry   @relation(fields: [ledgerEntryId], references: [id], onDelete: Restrict)
+
+  @@unique([payoutId, ledgerEntryId])
+  @@index([ledgerEntryId])
+  @@index([payoutId])
 }
 
 // ---------------------------------------------------------------------------

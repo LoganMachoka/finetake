@@ -39,3 +39,36 @@ export interface EditorOverview {
     hasMore: boolean;
   }
   
+
+  export type CreatorPayoutStatus =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'SUCCESS'
+  | 'FAILED'
+  | 'REVERSED';
+
+export interface PhotographerPayoutBalance {
+  currency: 'KES';
+  totalEarnedKes: number;
+  reservedKes: number;
+  availableKes: number;
+  totalPaidOutKes: number;
+}
+
+export interface PhotographerPayout {
+  id: string;
+  amountKes: number;
+  phone: string;
+  status: CreatorPayoutStatus;
+  createdAt: string;
+  submittedAt: string | null;
+  completedAt: string | null;
+  mpesaReceipt?: string | null;
+  resultDesc?: string | null;
+}
+
+export interface PhotographerPayoutHistory {
+  items: PhotographerPayout[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
