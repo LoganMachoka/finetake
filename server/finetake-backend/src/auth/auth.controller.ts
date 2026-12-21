@@ -120,8 +120,6 @@ export class AuthController {
 
   private setCookie(res: Response, token: string) {
     const secure = this.config.get('COOKIE_SECURE', { infer: true });
-    // secure=true (prod/https)  -> SameSite=None (required for cross-site XHR)
-    // secure=false (dev/http)   -> SameSite=Lax  (browsers reject None without Secure)
     const sameSite: 'lax' | 'none' = secure ? 'none' : 'lax';
 
     res.cookie(COOKIE, token, {

@@ -1,10 +1,6 @@
-import { Component, inject } from '@angular/core';
-import {
-  Router,
-  RouterLink,
-  RouterLinkActive,
-  RouterOutlet,
-} from '@angular/router';
+import { Component, OnDestroy, effect, inject, signal } from '@angular/core';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Subscription, filter } from 'rxjs';
 
 import { Toast } from '../../core/services/toast.service';
 import { AvatarComponent } from '../../shared/ui';
@@ -90,12 +86,37 @@ export function buildNav(role?: string | null): NavItem[] {
     NotificationBadgeComponent,
   ],
   templateUrl: './shell.component.html',
+  host: {
+    '(document:keydown.escape)': 'onEscapeKey()',
+  },
 })
-export class ShellComponent {
+export class ShellComponent implements OnDestroy {
   readonly auth = inject(AuthService);
   readonly toast = inject(Toast);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationStore);
+
+  readonly menuOpen = signal(false);
+  private readonly navSub: Subscription;
+
+  constructor() {
+    this.navSub = this.router.events
+      .pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd))
+      .subscribe(() => this.closeMenu());
+
+    effect(() => {
+      if (this.menuOpen()) {
+        document.body.classList.add('overflow-hidden', 'lg:overflow-auto');
+      } else {
+        document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+      }
+    });
+  }
+
+  ngOnDestroy() {
+    this.navSub.unsubscribe();
+    document.body.classList.remove('overflow-hidden', 'lg:overflow-auto');
+  }
 
   nav(): NavItem[] {
     return buildNav(this.auth.user()?.role);
@@ -105,13 +126,29 @@ export class ShellComponent {
     return MOBILE_NAV;
   }
 
+  toggleMenu() {
+    this.menuOpen.update((open) => !open);
+  }
+
+  closeMenu() {
+    this.menuOpen.set(false);
+  }
+
+  onEscapeKey() {
+    if (this.menuOpen()) {
+      this.closeMenu();
+    }
+  }
+
   search(q: string) {
+    this.closeMenu();
     this.router.navigate(['/discover'], {
       queryParams: { q: q.trim() || null },
     });
   }
 
   async logout() {
+    this.closeMenu();
     await this.auth.logout();
     this.notifications.reset();
     this.router.navigate(['/']);

@@ -112,29 +112,19 @@ enum MediaUploadAttemptStatus {
   ABANDONED
 }
 
-// ---------------------------------------------------------------------------
-// FIX #1 — NotificationEventType was missing MESSAGE_SENT (and a couple of
-// other values the app actually emits). Every error like:
-//   Type '"MESSAGE_SENT"' is not assignable to type 'NotificationEventType'
-// comes from this enum. Add the missing values here.
-// ---------------------------------------------------------------------------
-
 enum NotificationEventType {
   POST_LIKED
   POST_COMMENTED
   POST_SAVED
   USER_FOLLOWED
 
-  // Messaging / conversation events
   MESSAGE_SENT
   CONVERSATION_CREATED
 
-  // Generic lifecycle (used by the existing NotificationEventType type file)
   CREATED
   UPDATED
   DELETED
 
-  // Extra profile events used elsewhere in the app
   FOLLOWED
   PROFILE_VIEWED
 }
@@ -692,34 +682,12 @@ model NotificationOutbox {
   @@index([eventType, processedAt])
 }
 
-// ---------------------------------------------------------------------------
-// Conversations
-// ---------------------------------------------------------------------------
-//
-// Notes on the fixes below:
-//   * ConversationParticipant already has `joinedAt` (the actual "createdAt"),
-//     `lastReadAt`, and `leftAt`. I keep all three and add a composite index
-//     that matches the unread-count query: (conversationId, senderId,
-//     createdAt).
-//   * ConversationMessage already has `type`, `isEdited`, `editedAt`,
-//     `isDeleted`, `deletedAt`, `attachments`. I keep all of them.
-//   * I add a `deletedById` nullable + index so soft-deletes can be audited
-//     without needing to look at message.senderId (useful for admin/mod
-//     deletes later — safe to omit if you don't want it).
-//   * I add a per-conversation `lastMessageAt` denormalized column so
-//     "recent conversations" ordering doesn't need to hit the messages
-//     table. It's maintained by the service (see previous answer) inside the
-//     same transaction that inserts a message.
-// ---------------------------------------------------------------------------
-
 model Conversation {
   id          String  @id @default(uuid()) @db.Uuid
   isGroup     Boolean @default(false)
   title       String? @db.VarChar(120)
   oneOnOneKey String? @unique
 
-  // Denormalized; updated in the same transaction as message insert so
-  // ORDER BY lastMessageAt DESC is index-only.
   lastMessageAt DateTime?
   lastMessageId String?   @db.Uuid
 
@@ -774,11 +742,7 @@ model ConversationMessage {
 
   @@index([conversationId, createdAt, id])
   @@index([senderId, createdAt])
-  // Fast unread-count query: WHERE conversationId IN (...) AND senderId != me
-  // AND createdAt > myLastReadAt — this index is the one that matters at 5k+
-  // users.
   @@index([conversationId, senderId, createdAt])
-  // Fast cursor pagination on the message list.
   @@index([conversationId, isDeleted, createdAt(sort: Desc), id])
   @@map("conversation_messages")
 }

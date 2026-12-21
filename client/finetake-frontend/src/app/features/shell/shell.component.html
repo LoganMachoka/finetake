@@ -1,4 +1,3 @@
-<!-- shell.component.html -->
 <div class="min-h-screen text-sm lg:grid lg:grid-cols-[260px_1fr]">
   <!-- Sidebar (desktop) -->
   <aside class="sticky top-0 hidden h-screen flex-col bg-ink px-4 py-6 text-white lg:flex">
@@ -42,6 +41,7 @@
           </div>
           <!-- Bell removed from here -->
           <button
+            type="button"
             class="rounded-lg p-2 text-mist hover:bg-ink-3 hover:text-white"
             (click)="logout()"
             aria-label="Log out"
@@ -58,14 +58,138 @@
     </div>
   </aside>
 
+  <!-- Slide-over Menu Drawer (mobile/tablet) -->
+  @if (menuOpen()) {
+    <div
+      class="fixed inset-0 z-50 flex lg:hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Navigation menu"
+    >
+      <!-- Backdrop -->
+      <button
+        type="button"
+        class="fixed inset-0 bg-black/60 backdrop-blur-[1px] transition-opacity"
+        (click)="closeMenu()"
+        aria-label="Close navigation menu"
+      ></button>
+
+      <!-- Drawer Panel -->
+      <aside class="relative z-10 flex h-full w-72 max-w-[85vw] flex-col bg-ink px-4 py-5 text-white shadow-2xl">
+        <div class="flex items-center justify-between px-2">
+          <div>
+            <a
+              routerLink="/"
+              (click)="closeMenu()"
+              class="font-display text-xl font-extrabold tracking-tight"
+            >
+              FINE<span class="text-gold">TAKE</span>
+            </a>
+            <p class="text-[0.7rem] text-mist">Capture. Edit. Print. Keep.</p>
+          </div>
+          <button
+            type="button"
+            (click)="closeMenu()"
+            class="grid h-9 w-9 place-items-center rounded-xl text-white/80 hover:bg-ink-2 hover:text-white"
+            aria-label="Close menu"
+          >
+            <span class="material-icons text-[20px]">close</span>
+          </button>
+        </div>
+
+        <nav
+          class="mt-6 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto"
+          aria-label="Mobile full menu"
+        >
+          @for (n of nav(); track n.path) {
+            <a
+              [routerLink]="n.path"
+              (click)="closeMenu()"
+              routerLinkActive="bg-ink-3 text-gold"
+              [routerLinkActiveOptions]="{ exact: n.path === '/' }"
+              class="flex items-center gap-3 rounded-xl px-3 py-2.5 text-xs font-medium text-white/80 transition hover:bg-ink-2 hover:text-white"
+            >
+              <span class="material-icons text-[18px]">{{ n.icon }}</span>
+              {{ n.label }}
+            </a>
+          }
+        </nav>
+
+        <a
+          routerLink="/create"
+          (click)="closeMenu()"
+          class="btn-gold mt-4 justify-start gap-3 px-3 py-3 text-xs"
+        >
+          <span class="material-icons text-[18px]">add</span> Create a post
+        </a>
+
+        <div class="mt-4 border-t border-white/10 pt-4">
+          @if (auth.user(); as u) {
+            <div class="flex items-center gap-3 rounded-xl bg-ink-2 p-3">
+              <ft-avatar [name]="u.displayName" [size]="36" />
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-xs font-semibold">{{ u.displayName }}</p>
+                <a
+                  [routerLink]="['/creator', u.handle]"
+                  (click)="closeMenu()"
+                  class="text-[0.7rem] text-mist hover:text-gold"
+                >
+                  &#64;{{ u.handle }}
+                </a>
+              </div>
+              <button
+                type="button"
+                class="rounded-lg p-2 text-mist hover:bg-ink-3 hover:text-white"
+                (click)="logout()"
+                aria-label="Log out"
+              >
+                <span class="material-icons text-[18px]">logout</span>
+              </button>
+            </div>
+          } @else {
+            <a
+              routerLink="/login"
+              (click)="closeMenu()"
+              class="btn-gold w-full text-xs"
+            >
+              Log in
+            </a>
+            <a
+              routerLink="/register"
+              (click)="closeMenu()"
+              class="mt-2 block text-center text-xs text-mist hover:text-white"
+            >
+              Create an account
+            </a>
+          }
+        </div>
+      </aside>
+    </div>
+  }
+
   <div class="min-w-0 pb-24 lg:pb-10">
     <!-- Header -->
     <header
-      class="sticky top-0 z-30 flex items-center justify-between gap-3 bg-ink px-4 py-3 text-white lg:bg-paper/90 lg:px-8 lg:backdrop-blur"
+      class="sticky top-0 z-30 flex items-center justify-between gap-2 bg-ink px-3 py-3 text-white lg:gap-3 lg:bg-paper/90 lg:px-8 lg:backdrop-blur"
     >
-      <a routerLink="/" class="font-display text-lg font-extrabold lg:hidden">
-        FINE<span class="text-gold">TAKE</span>
-      </a>
+      <div class="flex items-center gap-1.5 lg:hidden">
+        <button
+          type="button"
+          (click)="toggleMenu()"
+          class="grid h-9 w-9 place-items-center rounded-xl text-white/90 hover:bg-ink-2 hover:text-white"
+          [attr.aria-expanded]="menuOpen()"
+          aria-controls="mobile-nav-drawer"
+          aria-label="Toggle navigation menu"
+        >
+          <span class="material-icons text-[22px]">
+            {{ menuOpen() ? 'close' : 'menu' }}
+          </span>
+        </button>
+
+        <a routerLink="/" class="font-display text-lg font-extrabold tracking-tight">
+          FINE<span class="text-gold">TAKE</span>
+        </a>
+      </div>
 
       <form
         class="flex w-full max-w-md items-center gap-2 rounded-xl bg-ink-2 px-3 py-2 lg:bg-white lg:text-ink lg:ring-1 lg:ring-ink/10"
@@ -95,7 +219,7 @@
             </a>
           }
         } @else {
-          <a routerLink="/login" class="btn-gold text-xs lg:hidden">Log in</a>
+          <a routerLink="/login" class="btn-gold shrink-0 text-xs lg:hidden">Log in</a>
         }
       </div>
     </header>
