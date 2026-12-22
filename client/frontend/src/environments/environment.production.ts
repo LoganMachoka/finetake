@@ -1,5 +1,5 @@
 export const environment = {
   production: true,
-  apiBaseUrl: 'https://finetake.onrender.com/api/v1',
+  apiBaseUrl: 'https://finetake-jau3.onrender.com',
   socketBase1: 'https://finetake.onrender.com',
 };
